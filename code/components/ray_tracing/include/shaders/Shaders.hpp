@@ -1,0 +1,101 @@
+﻿#pragma once
+#ifndef __RT_SHADERS_HPP__
+#define __RT_SHADERS_HPP__
+
+// 具体材质着色器（实验三）
+//   材质类型 0 -> Lambertian 纯漫反射
+//   材质类型 1 -> Phong      漫反射 + 高光
+//   材质类型 2 -> Dielectric 玻璃（折射 + 反射，斯涅尔定律）
+//   材质类型 3 -> Conductor  镜面/金属（纯反射）
+//   材质类型 4 -> Plastic    漫反射 + 高光（塑料）
+// 材质类型与 scene/Material.hpp、app/templates/MaterialTemplates.hpp 保持一致。
+
+#include <vector>
+
+#include "Shader.hpp"
+#include "geometry/vec.hpp"
+
+namespace RayTracing
+{
+    // 漫反射材质
+    class Lambertian : public Shader
+    {
+    protected:
+        RGB diffuseColor = {1.f, 1.f, 1.f};
+
+    public:
+        Lambertian(Material& mtl, vector<Texture>& textures);
+        RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
+    };
+
+    // Phong 材质
+    class Phong : public Shader
+    {
+    protected:
+        RGB diffuseColor  = {1.f, 1.f, 1.f};
+        RGB specularColor = {1.f, 1.f, 1.f};
+        float specularEx  = 1.f;
+
+    public:
+        Phong(Material& mtl, vector<Texture>& textures);
+        RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
+    };
+
+    // 导体（金属/镜子）：只做镜面反射
+    class Conductor : public Shader
+    {
+    protected:
+        RGB reflectColor = {1.f, 1.f, 1.f};
+
+    public:
+        Conductor(Material& mtl, vector<Texture>& textures);
+        RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
+        bool isMirror() const override { return true; }
+        RGB mirrorColor() const override { return reflectColor; }
+    };
+
+    // 透明介质（玻璃）：折射 + 反射
+    class Dielectric : public Shader
+    {
+    protected:
+        float iorValue = 1.5f;
+        RGB absorbed = {1.f, 1.f, 1.f};
+
+    public:
+        Dielectric(Material& mtl, vector<Texture>& textures);
+        RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
+        bool isDielectric() const override { return true; }
+        float ior() const override { return iorValue; }
+        RGB transmittance() const override { return absorbed; }
+    };
+
+    // 塑料：漫反射 + 高光
+    class Plastic : public Phong
+    {
+    public:
+        Plastic(Material& mtl, vector<Texture>& textures)
+            : Phong(mtl, textures)
+        {}
+    };
+
+    // 着色器工厂：根据材质类型创建对应的着色器
+    class ShaderCreator
+    {
+    public:
+        ShaderCreator() = default;
+
+        SharedShader create(Material& mtl, vector<Texture>& textures) {
+            switch (mtl.type)
+            {
+            case 0:  return make_shared<Lambertian>(mtl, textures);
+            case 1:  return make_shared<Phong>(mtl, textures);
+            case 2:  return make_shared<Dielectric>(mtl, textures);
+            case 3:  return make_shared<Conductor>(mtl, textures);
+            case 4:  return make_shared<Plastic>(mtl, textures);
+            default: return make_shared<Lambertian>(mtl, textures);
+            }
+        }
+    };
+}
+
+#endif
