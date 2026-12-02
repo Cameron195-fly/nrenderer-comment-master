@@ -1,4 +1,4 @@
-﻿// 基础光线追踪渲染器实现（实验三）
+// 基础光线追踪渲染器实现（实验三）
 #include "RayTracer.hpp"
 
 #include <chrono>
@@ -162,7 +162,7 @@ namespace RayTracing
                         ? camera.shoot(x, y, random.next(), random.next())
                         : camera.shoot(x, y);
                     threadStats.primaryRays++;
-                    color += trace(ray, 0, threadStats);
+                    color += trace(ray, 0, random, threadStats);
                 }
                 color /= float(samples);
 
@@ -178,7 +178,7 @@ namespace RayTracing
     }
 
     // 递归追踪一条光线
-    RGB RayTracer::trace(const Ray& ray, int depth, RenderStats& threadStats) {
+    RGB RayTracer::trace(const Ray& ray, int depth, Random& rnd, RenderStats& threadStats) {
         threadStats.rays++;
 
         // 达到最大递归深度，不再继续追踪
@@ -207,32 +207,16 @@ namespace RayTracing
 
         RGB color{0.f, 0.f, 0.f};
 
-        // 2. 直接光照：遍历所有点光源，并发射阴影光线做遮挡判断
-        for (const auto& light : scene.pointLightBuffer) {
-            const Vec3 lightVector = light.position - hitPoint;
-            const float distance = glm::length(lightVector);
-            if (distance <= RT_EPSILON) continue;
-            const Vec3 lightDir = lightVector / distance;
-
-            // 光源在表面背面，不产生光照
-            if (glm::dot(normal, lightDir) <= 0.f) continue;
-
-            // 阴影光线：从交点向光源方向发射，若到达光源前命中任何物体则处于阴影中
-            threadStats.shadowRays++;
-            const float shadowOriginOffset = RT_EPSILON * 8.f;
-            const Ray shadowRay{hitPoint + normal * shadowOriginOffset, lightDir};
-            HitRecord shadowRecord = closestHit(shadowRay, RT_EPSILON, distance - shadowOriginOffset, threadStats);
-            if (shadowRecord) continue;
-
-            color += shader->directLight(in, lightDir, normal) * light.intensity;
-        }
+        // 2. 直接光照：点光源 / 面积光（软阴影）/ 平行光 / 聚光灯
+        //    （大作业 A1 · M1 把原来只处理点光源的循环抽成了 directLighting）
+        color += directLighting(hitPoint, normal, in, shader, rnd, threadStats);
 
         // 3. 递归追踪反射光线（镜面/金属材质）
         if (shader->isMirror() && depth < maxDepth) {
             const Vec3 reflectDir = glm::normalize(glm::reflect(ray.direction, normal));
             threadStats.reflectRays++;
             const Ray reflectRay{hitPoint + normal * (RT_EPSILON * 8.f), reflectDir};
-            color += shader->mirrorColor() * trace(reflectRay, depth + 1, threadStats);
+            color += shader->mirrorColor() * trace(reflectRay, depth + 1, rnd, threadStats);
         }
         // 4. 递归追踪折射光线（透明介质），同时按菲涅尔系数叠加反射
         else if (shader->isDielectric() && depth < maxDepth) {
@@ -261,15 +245,168 @@ namespace RayTracing
                 const Vec3 refractDir = glm::normalize(eta * ray.direction + (eta * cosI - sqrtf(k)) * n);
                 threadStats.refractRays++;
                 const Ray refractRay{hitPoint - n * (RT_EPSILON * 8.f), refractDir};
-                result += shader->transmittance() * trace(refractRay, depth + 1, threadStats) * (1.f - fresnel);
+                result += shader->transmittance() * trace(refractRay, depth + 1, rnd, threadStats) * (1.f - fresnel);
             }
             // k <= 0 表示没有实数解（全内反射），此时只有反射光线
 
             threadStats.reflectRays++;
             const Ray reflectRay{hitPoint + n * (RT_EPSILON * 8.f), reflectDir};
-            result += trace(reflectRay, depth + 1, threadStats) * fresnel;
+            result += trace(reflectRay, depth + 1, rnd, threadStats) * fresnel;
 
             color += result;
+        }
+
+        return color;
+    }
+
+    // ============================================================================
+    // 大作业 A1 · M1：多种光源与面积光软阴影
+    //
+    // 实验三只处理了 pointLightBuffer，而框架其实已经把三类光源都解析好了
+    // （Scene::areaLightBuffer / directionalLightBuffer / spotLightBuffer，由
+    //  SceneBuilder::buildBuffer 填充）。M1 的工作就是让渲染器真正用上它们，
+    // 并用蒙特卡洛采样把面积光"一个面"变成"一片软阴影"。
+    // ============================================================================
+
+    // 面积光每个交点采样的层数：side × side 个样本（2 层 = 4 个采样）
+    // 调大可以进一步降低软阴影噪声，代价是阴影光线数量线性增长。
+    static constexpr int AREA_LIGHT_SAMPLE_SIDE = 2;
+
+    // 阴影测试：从 origin 沿 dir 走到 tMax，中途命中任何物体即判定被遮挡
+    bool RayTracer::occluded(const Vec3& origin, const Vec3& dir, float tMax,
+                             size_t& typeCounter, RenderStats& threadStats) {
+        if (tMax <= 0.f) return false;
+        threadStats.shadowRays++;
+        typeCounter++;
+        HitRecord record = closestHit(Ray{origin, dir}, RT_EPSILON, tMax, threadStats);
+        return static_cast<bool>(record);
+    }
+
+    // 单个矩形面积光的直接光照估计
+    //
+    // 面积光的辐亮度在整个矩形上均匀分布，对面积 A 均匀采样点 p 时 pdf = 1/A。
+    // 把"对面积积分"换成"对立体角积分"需要乘上 cosθ_l / r²，于是：
+    //
+    //     L_o = (1/N) · Σ  f_r(x,ω_o,ω_i) · L_e · cosθ_s · cosθ_l · A / r²
+    //
+    // 注意：shader->directLight() 内部已经乘过 cosθ_s（见 Shaders.cpp 中
+    // Lambertian::directLight），所以这里只补光源侧的几何项，不能重复乘。
+    Vec3 RayTracer::sampleAreaLight(const AreaLight& light, const Vec3& hitPoint, const Vec3& normal,
+                                    const Vec3& in, const SharedShader& shader,
+                                    Random& rnd, RenderStats& threadStats) {
+        const Vec3 nCross = glm::cross(light.u, light.v);
+        const float areaSize = glm::length(nCross);
+        if (areaSize < 1e-8f) return Vec3{0.f};            // 退化的面光源，直接忽略
+        const Vec3 lightNormal = nCross / areaSize;        // 面光源法线（单面发光方向）
+
+        const float offset = RT_EPSILON * 8.f;
+        const Vec3 shadowOrigin = hitPoint + normal * offset;
+
+        const int side = AREA_LIGHT_SAMPLE_SIDE;
+        Vec3 sum{0.f};
+
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) {
+                // 分层采样：把 [0,1]² 切成 side×side 个格子，每格内随机取一点。
+                // 相比纯随机采样，同样 4 个样本的噪声明显更低。
+                const float su = (float(x) + rnd.next()) / float(side);
+                const float sv = (float(y) + rnd.next()) / float(side);
+
+                const Vec3 lightPoint = light.position + su * light.u + sv * light.v;
+                const Vec3 delta = lightPoint - hitPoint;
+                const float distance = glm::length(delta);
+                if (distance <= RT_EPSILON) continue;
+
+                const Vec3 L = delta / distance;
+                if (glm::dot(normal, L) <= 0.f) continue;   // 光源在表面背面
+                // 只朝法线正方向发光：光源背面不亮，避免"双面发光"的假亮
+                const float cosLight = -glm::dot(lightNormal, L);
+                if (cosLight <= 0.f) continue;
+
+                threadStats.areaSamples++;
+                if (occluded(shadowOrigin, L, distance - offset,
+                             threadStats.areaShadowRays, threadStats)) continue;
+
+                // 面积 → 立体角的几何因子 cosθ_l · A / r²
+                const float geometryFactor = cosLight * areaSize / (distance * distance);
+                sum += shader->directLight(in, L, normal) * light.radiance * geometryFactor;
+            }
+        }
+
+        return sum / float(side * side);
+    }
+
+    // 直接光照：四类光源统一在这里处理
+    Vec3 RayTracer::directLighting(const Vec3& hitPoint, const Vec3& normal, const Vec3& in,
+                                   const SharedShader& shader, Random& rnd, RenderStats& threadStats) {
+        // 纯镜面 / 纯透射材质对任何光源的直接响应恒为 0：
+        // 跳过可以省下所有面积光采样，正是这些材质在场景里最耗时的部分。
+        if (shader->isPureSpecular()) return Vec3{0.f};
+
+        Vec3 color{0.f, 0.f, 0.f};
+        const float offset = RT_EPSILON * 8.f;
+        const Vec3 shadowOrigin = hitPoint + normal * offset;
+
+        // ---- 1) 点光源：不做到光源的距离衰减（沿用实验三的约定，便于与已有效果对照）----
+        for (const auto& light : scene.pointLightBuffer) {
+            const Vec3 delta = light.position - hitPoint;
+            const float distance = glm::length(delta);
+            if (distance <= RT_EPSILON) continue;
+            const Vec3 L = delta / distance;
+            if (glm::dot(normal, L) <= 0.f) continue;
+            if (occluded(shadowOrigin, L, distance - offset,
+                         threadStats.pointShadowRays, threadStats)) continue;
+            color += shader->directLight(in, L, normal) * light.intensity;
+        }
+
+        // ---- 2) 面积光：蒙特卡洛采样，产生软阴影（M1 的核心）----
+        for (const auto& light : scene.areaLightBuffer) {
+            color += sampleAreaLight(light, hitPoint, normal, in, shader, rnd, threadStats);
+        }
+
+        // ---- 3) 平行光：所有光线方向一致，阴影光线射向无穷远 ----
+        for (const auto& light : scene.directionalLightBuffer) {
+            const float axisLength = glm::length(light.direction);
+            if (axisLength < 1e-6f) continue;
+            // direction 描述的是光的传播方向，指向光源的方向要取反
+            const Vec3 L = -light.direction / axisLength;
+            if (glm::dot(normal, L) <= 0.f) continue;
+            if (occluded(shadowOrigin, L, RT_INFINITY,
+                         threadStats.dirShadowRays, threadStats)) continue;
+            color += shader->directLight(in, L, normal) * light.irradiance;
+        }
+
+        // ---- 4) 聚光灯：点光源 + 锥形衰减（hotSpot 内全亮，向外平滑过渡到 fallout）----
+        for (const auto& light : scene.spotLightBuffer) {
+            const Vec3 delta = light.position - hitPoint;
+            const float distance = glm::length(delta);
+            if (distance <= RT_EPSILON) continue;
+            const Vec3 L = delta / distance;
+            if (glm::dot(normal, L) <= 0.f) continue;
+
+            const float axisLength = glm::length(light.direction);
+            if (axisLength < 1e-6f) continue;
+            const Vec3 axis = light.direction / axisLength;   // 光锥轴线（传播方向）
+            // 夹角：从光源指向交点（-L）与轴线的夹角
+            const float cosAngle = NRenderer::clamp(glm::dot(-L, axis), 1.f, -1.f);
+            const float angle = acosf(cosAngle);
+
+            const float hotSpot = light.hotSpot;
+            const float fallout = light.fallout;
+            if (fallout <= hotSpot) {
+                if (angle > hotSpot) continue;               // 参数异常时退化成硬边光锥
+            }
+            else if (angle >= fallout) continue;
+
+            float falloff = 1.f;
+            if (fallout > hotSpot && angle > hotSpot) {
+                const float t = (angle - hotSpot) / (fallout - hotSpot);
+                falloff = 1.f - t * t * (3.f - 2.f * t);     // 1 - smoothstep，边缘过渡更自然
+            }
+
+            if (occluded(shadowOrigin, L, distance - offset,
+                         threadStats.spotShadowRays, threadStats)) continue;
+            color += shader->directLight(in, L, normal) * light.intensity * falloff;
         }
 
         return color;
@@ -369,7 +506,20 @@ namespace RayTracing
         logger.log("[RayTracing] 场景: 三角形 " + formatNumber(scene.triangleBuffer.size())
                  + " 个, 球体 " + formatNumber(scene.sphereBuffer.size())
                  + " 个, 平面 " + formatNumber(scene.planeBuffer.size())
-                 + " 个, 点光源 " + formatNumber(scene.pointLightBuffer.size()) + " 个");
+                 + " 个, 点光源 " + formatNumber(scene.pointLightBuffer.size())
+                 + " 个, 面积光 " + formatNumber(scene.areaLightBuffer.size())
+                 + " 个, 平行光 " + formatNumber(scene.directionalLightBuffer.size())
+                 + " 个, 聚光灯 " + formatNumber(scene.spotLightBuffer.size()) + " 个");
+
+        // M1：光源采样的工作量分布（面积光每条直接光照要打 AREA_LIGHT_SAMPLE_SIDE² 条阴影光线）
+        if (!scene.areaLightBuffer.empty()) {
+            logger.log("[RayTracing] 光源采样: 面积光每交点 " + to_string(AREA_LIGHT_SAMPLE_SIDE * AREA_LIGHT_SAMPLE_SIDE)
+                     + " 个样本, 累计采样 " + formatNumber(stats.areaSamples) + " 次"
+                     + ", 阴影光线 点 " + formatNumber(stats.pointShadowRays)
+                     + " / 面积 " + formatNumber(stats.areaShadowRays)
+                     + " / 平行 " + formatNumber(stats.dirShadowRays)
+                     + " / 聚光 " + formatNumber(stats.spotShadowRays) + " 条");
+        }
 
         logger.log("[RayTracing] 分辨率 " + to_string(renderWidth) + "x" + to_string(renderHeight)
                  + ", 每像素采样 " + to_string(samples)

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef __RT_STATS_HPP__
 #define __RT_STATS_HPP__
 
@@ -25,6 +25,14 @@ namespace RayTracing
         size_t kdLeaves      = 0;   // KD-Tree 叶节点数
         int    kdDepth       = 0;   // KD-Tree 最大深度
 
+        // ---- 大作业 A1 · M1：分类别统计阴影光线与面积光采样 ----
+        // 面积光一个交点要打 side×side 条阴影光线，单独计数才能说明 M1 的性能代价
+        size_t pointShadowRays = 0; // 点光源阴影光线
+        size_t areaShadowRays  = 0; // 面积光阴影光线
+        size_t dirShadowRays   = 0; // 平行光阴影光线
+        size_t spotShadowRays  = 0; // 聚光灯阴影光线
+        size_t areaSamples     = 0; // 面积光采样点总数（含被遮挡的）
+
         void reset() {
             *this = RenderStats{};
         }
@@ -38,6 +46,11 @@ namespace RayTracing
             primTests    += o.primTests;
             nodeVisits   += o.nodeVisits;
             boxTests     += o.boxTests;
+            pointShadowRays += o.pointShadowRays;
+            areaShadowRays  += o.areaShadowRays;
+            dirShadowRays   += o.dirShadowRays;
+            spotShadowRays  += o.spotShadowRays;
+            areaSamples     += o.areaSamples;
         }
     };
 }

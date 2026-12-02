@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef __RT_RAYTRACER_HPP__
 #define __RT_RAYTRACER_HPP__
 
@@ -84,7 +84,23 @@ namespace RayTracing
         void renderTask(RGBA* pixels, int width, int height, int offset, int step, RenderStats& threadStats);
 
         // 递归追踪一条光线
-        RGB trace(const Ray& ray, int depth, RenderStats& threadStats);
+        // rnd：本线程的随机数发生器，面积光采样与抖动都要用它（M1 新增参数）
+        RGB trace(const Ray& ray, int depth, Random& rnd, RenderStats& threadStats);
+
+        // ------------------ 大作业 A1 · M1：多种光源支持 ------------------
+        // 直接光照总入口：点光源 / 面积光 / 平行光 / 聚光灯
+        Vec3 directLighting(const Vec3& hitPoint, const Vec3& normal, const Vec3& in,
+                            const SharedShader& shader, Random& rnd, RenderStats& threadStats);
+
+        // 阴影测试：从 origin 沿 dir 走到 tMax，命中任何物体即判定被遮挡
+        // typeCounter 用于按光源类型分别累加阴影光线数
+        bool occluded(const Vec3& origin, const Vec3& dir, float tMax,
+                      size_t& typeCounter, RenderStats& threadStats);
+
+        // 单个矩形面积光的直接光照估计（分层采样 + 面积→立体角转换）
+        Vec3 sampleAreaLight(const AreaLight& light, const Vec3& hitPoint, const Vec3& normal,
+                             const Vec3& in, const SharedShader& shader,
+                             Random& rnd, RenderStats& threadStats);
 
         // 求最近交点（根据开关决定是否走 KD-Tree）
         HitRecord closestHit(const Ray& ray, float tMin, float tMax, RenderStats& threadStats);

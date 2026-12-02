@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef __RT_SHADERS_HPP__
 #define __RT_SHADERS_HPP__
 
@@ -51,6 +51,8 @@ namespace RayTracing
         Conductor(Material& mtl, vector<Texture>& textures);
         RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
         bool isMirror() const override { return true; }
+        // 理想镜面没有漫反射项（M1：跳过直接光照采样）
+        bool isPureSpecular() const override { return true; }
         RGB mirrorColor() const override { return reflectColor; }
     };
 
@@ -65,6 +67,8 @@ namespace RayTracing
         Dielectric(Material& mtl, vector<Texture>& textures);
         RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
         bool isDielectric() const override { return true; }
+        // 纯透射介质同样没有漫反射项（M1：跳过直接光照采样）
+        bool isPureSpecular() const override { return true; }
         float ior() const override { return iorValue; }
         RGB transmittance() const override { return absorbed; }
     };

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef __RT_SHADER_HPP__
 #define __RT_SHADER_HPP__
 
@@ -40,6 +40,11 @@ namespace RayTracing
 
         // 是否为理想镜面（导体材质）：需要递归追踪反射光线
         virtual bool isMirror() const { return false; }
+
+        // 是否为"没有漫反射项"的材质（纯镜面 / 纯透射）
+        // 大作业 A1 · M1：这类材质对任何光源的直接光照响应都恒为 0，
+        // 直接跳过可以省下大量面积光采样与阴影光线。
+        virtual bool isPureSpecular() const { return false; }
 
         // 反射率（镜面颜色）
         virtual RGB mirrorColor() const { return Vec3{0.f, 0.f, 0.f}; }
