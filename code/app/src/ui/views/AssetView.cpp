@@ -182,7 +182,16 @@ namespace NRenderer
         if (ImGui::BeginMenuBar()) {
             if (ImGui::BeginMenu("导入")) {
                 if (ImGui::MenuItem("场景/模型")) {
-                    manager.assetManager.importScene();
+                    // 导入 = 用文件内容替换场景，旧的下标与预览状态全部失效，必须重置，
+                    // 否则下一帧各面板会拿旧下标去访问新数组（越界读/写）。
+                    if (manager.assetManager.importScene()) {
+                        currMtlIndex = -1;
+                        currLightIndex = -1;
+                        uiContext.previewModel = -1;
+                        uiContext.previewNode = -1;
+                        uiContext.previewLight = -1;
+                        uiContext.previewMode = UIContext::PreviewMode::PREVIEW_NONE;
+                    }
                 }
                 if (ImGui::MenuItem("纹理")) {
                     manager.assetManager.importTexture();
@@ -728,12 +737,14 @@ namespace NRenderer
             auto& l = *li.light;
             ImGui::TextUnformatted("Settings:");
             using T = Light::Type;
-            if (l.type == T::POINT) {
+            // 大作业 A1：l.entity 是"该类型光源数组"的下标，清空/重导入场景后可能失效，必须检查
+            auto& assetForLight = manager.assetManager.asset;
+            if (l.type == T::POINT && l.entity < assetForLight.pointLights.size()) {
                 auto& p = *manager.assetManager.asset.pointLights[l.entity];
                 ImGui::DragFloat3(("Intensity##LightSelected"+to_string(currLightIndex)).c_str(), &p.intensity[0], 0.01);
                 ImGui::DragFloat3(("Position##LightSelected"+to_string(currLightIndex)).c_str(), &p.position[0], 1);
             }
-            else if (l.type == T::AREA) {
+            else if (l.type == T::AREA && l.entity < assetForLight.areaLights.size()) {
                 bool dirty = false;
                 auto& a = *manager.assetManager.asset.areaLights[l.entity];
                 ImGui::DragFloat3(("Intensity##LightSelected"+to_string(currLightIndex)).c_str(), &a.radiance[0], 0.01);
@@ -744,12 +755,12 @@ namespace NRenderer
                     manager.assetManager.asset.updateLightGlDrawData(li);
                 }
             }
-            else if (l.type == T::DIRECTIONAL) {
+            else if (l.type == T::DIRECTIONAL && l.entity < assetForLight.directionalLights.size()) {
                 auto& d = *manager.assetManager.asset.directionalLights[l.entity];
                 ImGui::DragFloat3(("Irradiance##LightSelected"+to_string(currLightIndex)).c_str(), &d.irradiance[0], 0.01);
                 ImGui::DragFloat3(("Direction##LightSelected"+to_string(currLightIndex)).c_str(), &d.direction[0], 0.1);
             }
-            else if (l.type == T::SPOT) {
+            else if (l.type == T::SPOT && l.entity < assetForLight.spotLights.size()) {
                 auto& s = *manager.assetManager.asset.spotLights[l.entity];
                 ImGui::DragFloat3(("Intensity##LightSelected"+to_string(currLightIndex)).c_str(), &s.intensity[0], 0.01);
                 ImGui::DragFloat3(("Position##LightSelected"+to_string(currLightIndex)).c_str(), &s.position[0], 1);

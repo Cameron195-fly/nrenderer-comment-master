@@ -307,7 +307,8 @@ namespace NRenderer
             }
         }
         if (uiContext.previewMode == UIContext::PreviewMode::PREVIEW_MODEL) {
-            if (uiContext.previewModel != -1 && uiContext.previewModel < asset.modelItems.size()) {
+            if (uiContext.previewModel != -1 && uiContext.previewModel < asset.modelItems.size()
+                && asset.modelItems[uiContext.previewModel].model) {
                 auto& m = *asset.modelItems[uiContext.previewModel].model;
                 for (auto& nIdx : m.nodes) {
                     nodeShader.setVec4("drawColor", selectedColor);

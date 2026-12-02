@@ -22,19 +22,20 @@ namespace NRenderer
 
         // 导入场景文件
         // 支持导入 .scn 和 .obj 格式的场景文件
-        void importScene() {
+        // 返回值：是否成功导入（供 UI 决定要不要重置与资产相关的下标）
+        bool importScene() {
             FileFetcher ff;
             auto optPath = ff.fetch("All\0*.scn;*.obj\0");
-            if (optPath) {
-                auto importer = SceneImporterFactory::instance().importer(File::getFileExtension(*optPath));
-                bool success = importer->import(asset, *optPath);
-                if (!success) {
-                    getServer().logger.error(importer->getErrorInfo());
-                }
-                else {
-                    getServer().logger.success("成功导入:" + *optPath);
-                }
+            if (!optPath) return false;
+            auto importer = SceneImporterFactory::instance().importer(File::getFileExtension(*optPath));
+            bool success = importer->import(asset, *optPath);
+            if (!success) {
+                getServer().logger.error(importer->getErrorInfo());
             }
+            else {
+                getServer().logger.success("成功导入:" + *optPath);
+            }
+            return success;
         }
 
         // 导入纹理文件
