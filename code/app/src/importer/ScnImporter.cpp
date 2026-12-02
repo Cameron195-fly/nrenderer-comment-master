@@ -463,7 +463,21 @@ namespace NRenderer
             return false;
         }
 
-        // 记录导入前的资产状态
+        // ------------------------------------------------------------------
+        // 导入场景文件 = 用文件内容【替换】当前场景，而不是追加。
+        //
+        // 原实现是追加：连续导入多个 .scn 会让几何与光源不断累积（典型症状：
+        // 日志里出现“面积光 3 个、聚光灯 1 个”，画面越来越亮直到过曝，
+        // 几组场景之间的对照也就失去意义）。
+        //
+        // 纹理不清空：纹理是通过 Texture 面板单独导入的资产，与 .scn 无关，
+        // 清掉会让 AmbientSettings 里保存的环境贴图句柄失效。
+        // ------------------------------------------------------------------
+        asset.clearModel();
+        asset.clearLight();
+        asset.clearMaterial();
+
+        // 记录导入前的资产状态（清空后都是 0；导入失败时回滚到这个空场景）
         size_t beginModel = asset.modelItems.size();
         size_t beginNode = asset.nodeItems.size();
         size_t beginMaterial = asset.materialItems.size();
