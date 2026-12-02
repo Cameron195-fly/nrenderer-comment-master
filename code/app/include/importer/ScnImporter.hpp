@@ -36,6 +36,10 @@ namespace NRenderer
         // file: 文件流
         // 返回: 解析是否成功
         bool parseLgt(Asset& asset, ifstream& file);
+
+        // 解析环境光部分（Begin Ambient，大作业 A1 · M2 扩展）
+        // sceneDir: 场景文件所在目录，用于把 MapTexture 的相对路径解析成绝对路径
+        bool parseAmbient(Asset& asset, ifstream& file, const string& sceneDir);
     public:
         // 导入SCN文件
         // asset: 目标资产对象

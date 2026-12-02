@@ -2,6 +2,7 @@
 // 负责导入自定义SCN格式的场景文件，包括材质、模型和光源的定义
 
 #include "importer/ScnImporter.hpp"
+#include "importer/TextureImporter.hpp"   // 环境贴图直接复用纹理导入器
 
 #include <fstream>
 #include <sstream>
@@ -469,6 +470,102 @@ namespace NRenderer
     // asset: 资产管理器
     // path: 场景文件路径
     // 返回值: 导入是否成功
+    // 解析环境光定义（Begin Ambient，大作业 A1 · M2 扩展）
+    //
+    // 语法：
+    //   Begin Ambient
+    //   Type EnvironmentMap            # 或 Constant
+    //   Ambient 0.0 0.0 0.0            # Constant 时使用的环境光颜色
+    //   MapTexture ..\textures\a.jpg   # 相对场景文件所在目录，也可写绝对路径
+    //   End
+    //
+    // 先解析到局部变量，全部成功后才写回 asset：失败时不会留下半成品。
+    bool ScnImporter::parseAmbient(Asset& asset, ifstream& file, const string& sceneDir) {
+        bool successFlag = true;
+        string currline;
+        stringstream ss{};
+
+        Ambient amb;
+        amb.type = Ambient::Type::CONSTANT;
+        amb.constant = {0.f, 0.f, 0.f};
+
+        string texturePath;
+
+        while (getline(file, currline)) {
+            ss.str("");
+            ss.clear();
+            string token;
+            ss << currline;
+            ss >> token;
+            if (token == "") continue;
+            else if (token[0] == '#') continue;  // 跳过注释行
+            else if (token == "Type") {
+                string t;
+                ss >> t;
+                for (auto& c : t) c = (char)tolower((unsigned char)c);
+                if (t == "constant") amb.type = Ambient::Type::CONSTANT;
+                else if (t == "environmentmap" || t == "enviromentmap") amb.type = Ambient::Type::ENVIROMENT_MAP;
+                else { lastErrorInfo = "Unknown ambient type: " + t; successFlag = false; break; }
+            }
+            else if (token == "Ambient") {
+                float r, g, b;
+                ss >> r >> g >> b;
+                amb.constant = {r, g, b};
+            }
+            else if (token == "MapTexture") {
+                ss >> texturePath;
+            }
+            else if (token == "End") {
+                break;
+            }
+            else {
+                lastErrorInfo = "Syntax Error!";
+                successFlag = false;
+                break;
+            }
+        }
+
+        if (!successFlag) return false;
+
+        // 环境贴图：解析成绝对路径 -> 复用已加载的（按路径去重）或新加载
+        if (!texturePath.empty()) {
+            string full = texturePath;
+            const bool absolute = (full.size() > 1 && full[1] == ':')
+                               || (!full.empty() && (full[0] == '\\' || full[0] == '/'));
+            if (!absolute && !sceneDir.empty()) {
+                full = sceneDir + "\\" + texturePath;
+            }
+
+            size_t index = (size_t)-1;
+            for (size_t i = 0; i < asset.textureItems.size(); i++) {
+                if (asset.textureItems[i].name == full) { index = i; break; }
+            }
+            if (index == (size_t)-1) {
+                ifstream probe(full);
+                if (!probe.is_open()) {
+                    lastErrorInfo = "Ambient map texture not found: " + full;
+                    return false;
+                }
+                probe.close();
+                TextureImporter texImporter;
+                if (!texImporter.import(asset, full)) {
+                    lastErrorInfo = "Failed to load ambient map texture: " + full;
+                    return false;
+                }
+                index = asset.textureItems.size() - 1;
+            }
+            amb.environmentMap.setIndex((unsigned int)index);
+            if (amb.type == Ambient::Type::CONSTANT) {
+                // 只写了贴图、没写 Type 时按"用了贴图"处理，避免静默不生效
+                amb.type = Ambient::Type::ENVIROMENT_MAP;
+            }
+        }
+
+        asset.hasAmbient = true;
+        asset.ambient = amb;
+        return true;
+    }
+
     bool ScnImporter::import(Asset& asset, const string& path) {
         ifstream file(path);
         if (!file.is_open()) {
@@ -489,6 +586,17 @@ namespace NRenderer
         asset.clearModel();
         asset.clearLight();
         asset.clearMaterial();
+
+        // 场景文件所在目录：用于把 Begin Ambient 里的相对贴图路径解析成绝对路径
+        string sceneDir;
+        {
+            const size_t slash = path.find_last_of("\\/");
+            if (slash != string::npos) sceneDir = path.substr(0, slash);
+        }
+
+        // 环境光也参与回滚：导入失败时恢复成导入前的状态
+        const bool oldHasAmbient = asset.hasAmbient;
+        const Ambient oldAmbient = asset.ambient;
 
         // 记录导入前的资产状态（清空后都是 0；导入失败时回滚到这个空场景）
         size_t beginModel = asset.modelItems.size();
@@ -539,6 +647,9 @@ namespace NRenderer
                 else if (token == "Light") {  // 光源定义块
                     successFlag = parseLgt(asset, file);
                 }
+                else if (token == "Ambient") {  // 环境光定义块（大作业 A1 · M2 扩展）
+                    successFlag = parseAmbient(asset, file, sceneDir);
+                }
                 else {
                     successFlag = false;
                 }
@@ -580,6 +691,10 @@ namespace NRenderer
             asset.areaLights        .erase(asset.areaLights         .begin() + beginArea,       asset.areaLights.end());
             asset.directionalLights .erase(asset.directionalLights  .begin() + beginDir,        asset.directionalLights.end());
             asset.spotLights        .erase(asset.spotLights         .begin() + beginSpt,        asset.spotLights.end());
+
+            // 环境光回滚
+            asset.hasAmbient = oldHasAmbient;
+            asset.ambient = oldAmbient;
         }
 
         return successFlag;

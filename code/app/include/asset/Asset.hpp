@@ -11,6 +11,7 @@
 #include "MaterialItem.hpp"
 #include "TextureItem.hpp"
 #include "LightItem.hpp"
+#include "scene/Scene.hpp"   // Ambient：场景文件可以用 Begin Ambient 声明环境光
 
 namespace NRenderer
 {
@@ -36,6 +37,12 @@ namespace NRenderer
         vector<SharedAreaLight> areaLights;           // 面光源列表
         vector<SharedDirectionalLight> directionalLights;  // 平行光列表
         vector<SharedSpotLight> spotLights;           // 聚光灯列表
+
+        // 大作业 A1 · M2：场景文件可用 Begin Ambient 声明环境光 / 环境贴图。
+        // hasAmbient == false 表示"场景不指定"，此时仍由 UI 面板的 AmbientSettings 决定，
+        // 这样旧的 .scn（没有 Ambient 块）行为完全不变。
+        bool hasAmbient = false;
+        Ambient ambient;
 
         // 清除模型数据
         // 删除所有模型相关的OpenGL缓冲区并清空模型列表

@@ -133,6 +133,16 @@ End
 }
 
 # 平行光：硬阴影 + 无距离衰减，模拟太阳
+# 环境贴图光源（大作业 A1 · M2）：路径相对于本 .scn 所在目录
+function Ambient-EnvMap([string]$textureRel) {
+    return @"
+Begin Ambient
+Type EnvironmentMap
+MapTexture $textureRel
+End
+"@
+}
+
 function Directional-Light {
     return @'
 # 平行光：D 是光的传播方向（渲染器内部会取反得到指向光源的方向）。
@@ -185,6 +195,9 @@ $scenes = [ordered]@{
 
     # 对照：同位置点光源（硬阴影）
     "ray_tracing_point_light.scn" = (Point-Light -intensity 0.7)
+
+    # 环境贴图演示（Begin Ambient 解析验证；M2 实现 IBL 后这张图才真正有环境光照明）
+    "ray_tracing_ambient_ibl.scn" = ((Ambient-EnvMap -textureRel "textures\wallhaven-8o77d1.jpg") + "`n" + (Area-Light -size 0.70 -radiance 9.4))
 
     # 另外两类光源
     "ray_tracing_directional.scn" = (Directional-Light)

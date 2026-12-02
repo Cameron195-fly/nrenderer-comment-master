@@ -1,0 +1,94 @@
+# 由 scripts/gen_m1_scenes.ps1 生成，请勿手工修改（改参数请改脚本后重跑）
+# 场景说明见 doc/M1_多种光源与软阴影.md
+# 相机（.scn 不支持相机块）：点 UI 的 "Cornell Box Camera Preset"
+#   position (0,0,0) / lookAt (0,0,1028) / fov 40 / aspect 1 / aperture 0
+
+Begin Material
+
+Material White
+Prop diffuseColor RGB 0.73 0.73 0.73
+
+Material Red
+Prop diffuseColor RGB 0.63 0.065 0.05
+
+Material Green
+Prop diffuseColor RGB 0.14 0.45 0.091
+
+# 类型 3 = 导体（纯镜面）
+Material Mirror 3
+Prop reflect RGB 0.95 0.95 0.95
+
+# 类型 2 = 透明介质
+Material Glass 2
+Prop ior Float 1.5
+Prop absorbed RGB 0.95 0.98 0.95
+
+End
+# ---- 房间：五个平面（朝内法线），前面 z=1 开口给相机 ----
+Begin Model
+Model Room
+
+Plane LeftWall Red
+N 1 0 0
+P -1 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane RightWall Green
+N -1 0 0
+P 1 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane Floor White
+N 0 1 0
+P -1 -1 1
+U 2 0 0
+V 0 0 3
+
+Plane Ceiling White
+N 0 -1 0
+P -1 1.5 1
+U 2 0 0
+V 0 0 3
+
+Plane BackWall White
+N 0 0 -1
+P -1 -1 4
+U 2 0 0
+V 0 2.5 0
+
+End
+
+# ---- 三个球：漫反射白球 / 镜面球 / 玻璃球，都坐在地面上 (y = -1 + R) ----
+Begin Model
+Model Objects
+
+Sphere BigSphere White
+N 0 0 1
+P -0.42 -0.55 3.00
+R 0.45
+
+Sphere MirrorSphere Mirror
+N 0 0 1
+P 0.48 -0.62 3.10
+R 0.38
+
+Sphere GlassSphere Glass
+N 0 0 1
+P 0.05 -0.80 2.60
+R 0.20
+
+End
+Begin Ambient
+Type EnvironmentMap
+MapTexture textures\wallhaven-8o77d1.jpg
+End
+# 面积光：边长 0.7，辐亮度 9.4（单面发光，法线朝下）
+Begin Light
+Area TopLight
+IRV 9.4 9.4 9.4
+P -0.35 1.48 2.05
+U 0.7 0 0
+V 0 0 0.7
+End

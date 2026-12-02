@@ -191,6 +191,18 @@ namespace NRenderer
                         uiContext.previewNode = -1;
                         uiContext.previewLight = -1;
                         uiContext.previewMode = UIContext::PreviewMode::PREVIEW_NONE;
+
+                        // 场景自带环境光（Begin Ambient）时同步到 UI 面板，避免
+                        // "面板显示 Constant、实际却用了环境贴图"的困惑。
+                        if (manager.assetManager.asset.hasAmbient) {
+                            const auto& sa = manager.assetManager.asset.ambient;
+                            auto& as = manager.renderSettingsManager.ambientSettings;
+                            as.type = (sa.type == Ambient::Type::CONSTANT)
+                                    ? AmbientSettings::Type::CONSTANT
+                                    : AmbientSettings::Type::ENVIROMENT_MAP;
+                            as.ambient = sa.constant;
+                            as.mapTexture = sa.environmentMap;
+                        }
                     }
                 }
                 if (ImGui::MenuItem("纹理")) {
