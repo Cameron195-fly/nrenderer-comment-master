@@ -111,12 +111,10 @@ namespace NRenderer
     // 构建环境光
     // 设置环境光类型和参数
     void SceneBuilder::buildAmbient() {
-        // 大作业 A1 · M2：场景文件写了 Begin Ambient 就以场景为准；
-        // 没写则退回 UI 面板的 AmbientSettings —— 旧的 .scn 行为完全不变。
-        if (this->asset.hasAmbient) {
-            this->scene->ambient = this->asset.ambient;
-            return;
-        }
+        // 大作业 A1 · M2：环境光的唯一数据源是 UI 的 AmbientSettings。
+        // 场景文件的 Begin Ambient 不由这里读取，而是在导入时由 AssetView
+        // 同步进 AmbientSettings —— 这样"场景自包含（可复现）"和"面板可覆盖"
+        // 两件事同时成立，也避免面板改了却不生效。
         this->scene->ambient.constant = ambientSettings.ambient;          // 环境光常量
         this->scene->ambient.environmentMap = ambientSettings.mapTexture;  // 环境贴图
         if (ambientSettings.type == AmbientSettings::Type::CONSTANT) {
