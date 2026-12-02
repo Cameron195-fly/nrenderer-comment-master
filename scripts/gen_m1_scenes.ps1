@@ -152,7 +152,7 @@ function Spot-Light {
 # 聚光灯：hotSpot 内全亮，hotSpot→fallout 用 smoothstep 平滑过渡
 Begin Light
 Spot TopSpot
-IRV 2.4 2.32 2.18
+IRV 0.9 0.87 0.82
 P 0 1.45 2.40
 D 0 -1 0
 HotSpot 0.35
