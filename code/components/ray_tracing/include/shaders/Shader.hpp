@@ -38,6 +38,10 @@ namespace RayTracing
         // normal : 着色法线（已归一化，且朝向视点一侧）
         virtual RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const = 0;
 
+        // 漫反射反照率：用于叠加环境光（IBL）的漫反射项（大作业 A1 · M2）。
+        // 纯镜面 / 纯透射返回 0 —— 它们的环境光来自递归的反射/折射光线。
+        virtual RGB albedo() const { return Vec3{1.f, 1.f, 1.f}; }
+
         // 是否为理想镜面（导体材质）：需要递归追踪反射光线
         virtual bool isMirror() const { return false; }
 

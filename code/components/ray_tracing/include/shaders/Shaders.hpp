@@ -26,6 +26,7 @@ namespace RayTracing
     public:
         Lambertian(Material& mtl, vector<Texture>& textures);
         RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
+        RGB albedo() const override { return diffuseColor; }   // 环境光漫反射项用
     };
 
     // Phong 材质
@@ -39,6 +40,7 @@ namespace RayTracing
     public:
         Phong(Material& mtl, vector<Texture>& textures);
         RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
+        RGB albedo() const override { return diffuseColor; }   // 环境光漫反射项用
     };
 
     // 导体（金属/镜子）：只做镜面反射
@@ -53,6 +55,7 @@ namespace RayTracing
         bool isMirror() const override { return true; }
         // 理想镜面没有漫反射项（M1：跳过直接光照采样）
         bool isPureSpecular() const override { return true; }
+        RGB albedo() const override { return Vec3{0.f}; }   // 镜面没有漫反射环境光
         RGB mirrorColor() const override { return reflectColor; }
     };
 
@@ -69,6 +72,7 @@ namespace RayTracing
         bool isDielectric() const override { return true; }
         // 纯透射介质同样没有漫反射项（M1：跳过直接光照采样）
         bool isPureSpecular() const override { return true; }
+        RGB albedo() const override { return Vec3{0.f}; }   // 纯透射没有漫反射环境光
         float ior() const override { return iorValue; }
         RGB transmittance() const override { return absorbed; }
     };

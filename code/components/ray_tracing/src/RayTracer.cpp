@@ -86,6 +86,28 @@ namespace RayTracing
             shaderPrograms.push_back(shaderCreator.create(material, scene.textures));
         }
 
+        // 大作业 A1 · M2：准备环境贴图（IBL）
+        // 只有场景里声明了 Environment Map 且贴图句柄有效时才启用；
+        // 场景没有 Ambient（ambient.type == CONSTANT）时完全不进这个分支，
+        // 因此 M1 的场景与结果不受影响。
+        envMap = EnvMap{};
+        if (scene.ambient.type == NRenderer::Ambient::Type::ENVIROMENT_MAP &&
+            scene.ambient.environmentMap.valid() &&
+            scene.ambient.environmentMap.index() < scene.textures.size()) {
+            envMap.tex = &scene.textures[scene.ambient.environmentMap.index()];
+            envMap.width = (int)envMap.tex->width;
+            envMap.height = (int)envMap.tex->height;
+            if (envMap.valid()) {
+                envMap.buildIrradiance();
+                getServer().logger.log("[RayTracing] 环境贴图: "
+                    + to_string(envMap.width) + "x" + to_string(envMap.height)
+                    + ", 预计算辐照度网格 " + to_string(envMap.irradianceCells()) + " 格");
+            }
+            else {
+                getServer().logger.warning("[RayTracing] 环境贴图无效，忽略 IBL");
+            }
+        }
+
         // 构建 KD-Tree 加速结构
         if (useAccel) {
             buildAccelerationStructure();
@@ -187,7 +209,11 @@ namespace RayTracing
         // 1. 求最近交点
         HitRecord record = closestHit(ray, RT_EPSILON, RT_INFINITY, threadStats);
         if (!record) {
-            // 没有打到任何物体：返回环境光作为背景
+            // 没有打到任何物体：有环境贴图就返回贴图颜色作为背景，否则用常量环境光
+            if (envMap.valid()) {
+                threadStats.envMissRays++;
+                return envMap.sample(ray.direction);
+            }
             return scene.ambient.constant;
         }
 
@@ -210,6 +236,15 @@ namespace RayTracing
         // 2. 直接光照：点光源 / 面积光（软阴影）/ 平行光 / 聚光灯
         //    （大作业 A1 · M1 把原来只处理点光源的循环抽成了 directLighting）
         color += directLighting(hitPoint, normal, in, shader, rnd, threadStats);
+
+        // 环境光（IBL）的漫反射项：albedo * (E/π)，E/π 来自预计算的辐照度网格
+        if (envMap.valid()) {
+            const RGB albedo = shader->albedo();
+            if (albedo.x > 0.f || albedo.y > 0.f || albedo.z > 0.f) {
+                color += albedo * envMap.diffuseLight(normal);
+                threadStats.envDiffuse++;
+            }
+        }
 
         // 3. 递归追踪反射光线（镜面/金属材质）
         if (shader->isMirror() && depth < maxDepth) {
@@ -545,6 +580,11 @@ namespace RayTracing
                      + ", 光线 " + formatNumber(stats.rays) + " 条"
                      + ", 求交测试 " + formatNumber(stats.primTests) + " 次"
                      + ", 平均每条光线 " + string(buffer) + " 次");
+
+        if (envMap.valid()) {
+            logger.log("[RayTracing] 环境贴图: 背景命中 " + formatNumber(stats.envMissRays)
+                     + " 次, 漫反射环境光着色 " + formatNumber(stats.envDiffuse) + " 次");
+        }
 
         if (useAccel && !kdTree.empty()) {
             logger.log("[RayTracing] KD-Tree 遍历: 节点访问 " + formatNumber(stats.nodeVisits)

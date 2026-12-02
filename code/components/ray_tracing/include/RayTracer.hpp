@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "Camera.hpp"
+#include "EnvMap.hpp"
 #include "Random.hpp"
 #include "Ray.hpp"
 #include "Stats.hpp"
@@ -46,6 +47,8 @@ namespace RayTracing
         Scene& scene;                       // 场景引用
         Camera camera;                      // 相机
         vector<SharedShader> shaderPrograms;// 每个材质一个着色器
+
+        EnvMap envMap;                      // 环境贴图（大作业 A1 · M2，未提供时 valid()==false）
 
         bool useAccel = false;              // 是否使用 KD-Tree 加速
         KdTree kdTree;                      // 加速结构

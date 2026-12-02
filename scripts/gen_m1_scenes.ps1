@@ -196,8 +196,11 @@ $scenes = [ordered]@{
     # 对照：同位置点光源（硬阴影）
     "ray_tracing_point_light.scn" = (Point-Light -intensity 0.7)
 
-    # 环境贴图演示（Begin Ambient 解析验证；M2 实现 IBL 后这张图才真正有环境光照明）
+    # 环境贴图 + 面积光：IBL 与直接光混合（M2 主场景）
     "ray_tracing_ambient_ibl.scn" = ((Ambient-EnvMap -textureRel "textures\wallhaven-8o77d1.jpg") + "`n" + (Area-Light -size 0.70 -radiance 9.4))
+
+    # 只有环境贴图、没有任何光源：纯 IBL（M2 对照场景）
+    "ray_tracing_ibl_only.scn" = (Ambient-EnvMap -textureRel "textures\wallhaven-8o77d1.jpg")
 
     # 另外两类光源
     "ray_tracing_directional.scn" = (Directional-Light)

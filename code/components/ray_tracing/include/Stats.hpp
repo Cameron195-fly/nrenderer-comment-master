@@ -33,6 +33,10 @@ namespace RayTracing
         size_t spotShadowRays  = 0; // 聚光灯阴影光线
         size_t areaSamples     = 0; // 面积光采样点总数（含被遮挡的）
 
+        // 大作业 A1 · M2：环境贴图（IBL）
+        size_t envMissRays  = 0;   // 未命中几何体、查环境贴图的次数
+        size_t envDiffuse   = 0;   // 叠加了环境光漫反射项的着色点
+
         void reset() {
             *this = RenderStats{};
         }
@@ -51,6 +55,8 @@ namespace RayTracing
             dirShadowRays   += o.dirShadowRays;
             spotShadowRays  += o.spotShadowRays;
             areaSamples     += o.areaSamples;
+            envMissRays     += o.envMissRays;
+            envDiffuse      += o.envDiffuse;
         }
     };
 }
