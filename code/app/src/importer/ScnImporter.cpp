@@ -410,35 +410,48 @@ namespace NRenderer
                     d.direction = dir;
                 }
                 else if (currLightType == 3) {  // 聚光灯方向
-                    auto& s = *(*(asset.directionalLights.end() - 1));
-                    s.direction = dir;
+                    // 这里原来错写成 directionalLights：导入只有聚光灯的场景时该数组为空，
+                    // end()-1 会解引用空 vector（无效迭代器），随后写 direction.x 落在
+                    // DirectionalLight 的 +0x0C 偏移上，表现为 0xC0000005 写 0x0C 崩溃。
+                    if (!asset.spotLights.empty()) {
+                        auto& s = *(*(asset.spotLights.end() - 1));
+                        s.direction = dir;
+                    }
                 }
             }
             else if (token == "HotSpot") {  // 聚光灯热点角度
                 float r;
                 ss>>r;
-                auto& s = *(*(asset.spotLights.end() - 1));
-                s.hotSpot = r;
+                if (!asset.spotLights.empty()) {
+                    auto& s = *(*(asset.spotLights.end() - 1));
+                    s.hotSpot = r;
+                }
             }
             else if (token == "Fallout") {  // 聚光灯衰减角度
                 float r;
                 ss>>r;
-                auto& s = *(*(asset.spotLights.end() - 1));
-                s.fallout = r;
+                if (!asset.spotLights.empty()) {
+                    auto& s = *(*(asset.spotLights.end() - 1));
+                    s.fallout = r;
+                }
             }
             else if (token == "U") {  // 面光源U方向向量
                 float f1, f2, f3;
                 ss>>f1>>f2>>f3;
                 Vec3 u{ f1, f2, f3 };
-                auto& a = *(*(asset.areaLights.end() - 1));
-                a.u = u;
+                if (!asset.areaLights.empty()) {
+                    auto& a = *(*(asset.areaLights.end() - 1));
+                    a.u = u;
+                }
             }
             else if (token == "V") {  // 面光源V方向向量
                 float f1, f2, f3;
                 ss>>f1>>f2>>f3;
                 Vec3 v{f1, f2, f3};
-                auto& a = *(*(asset.areaLights.end() - 1));
-                a.v = v;
+                if (!asset.areaLights.empty()) {
+                    auto& a = *(*(asset.areaLights.end() - 1));
+                    a.v = v;
+                }
             }
             else if (token == "End") {  // 光源定义结束
                 break;
