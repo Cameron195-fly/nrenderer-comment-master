@@ -3,6 +3,7 @@
 #include "component/RenderComponent.hpp"
 
 #include "RayTracer.hpp"
+#include "RenderExport.hpp"
 #include "VertexTransformer.hpp"
 
 using namespace std;
@@ -21,6 +22,13 @@ namespace RayTracing
             auto result = tracer.render();
             // 3. 把结果送到屏幕显示
             auto [pixels, width, height] = result;
+            // A1 M1: export the rendered image when "Save Image" is checked (see Export::writeNamed)
+            if (spScene->renderOption.saveImage) {
+                Export::writeNamed(pixels, width, height, spScene->renderOption.saveDir, spScene->renderOption.saveFileName);
+            }
+            else {
+                Export::ifRequested(pixels, width, height);
+            }
             getServer().screen.set(pixels, width, height);
             tracer.release(result);
         }

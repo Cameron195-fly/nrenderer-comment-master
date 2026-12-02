@@ -15,6 +15,9 @@ namespace NRenderer
         ro.height = renderSettings.height;                  // 渲染高度
         ro.photonCount = renderSettings.photonCount;        // 光子数量（实验四：光子映射）
         ro.photonNeighbors = renderSettings.photonNeighbors;// 密度估计的近邻光子数 K（实验四）
+        ro.saveImage = renderSettings.saveImage;            // 大作业 A1 · M1：结果保存选项
+        ro.saveFileName = renderSettings.saveFileName;
+        ro.saveDir = renderSettings.saveDir;
         this->scene->renderOption = ro;
     }
 

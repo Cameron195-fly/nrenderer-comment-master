@@ -73,6 +73,42 @@ namespace NRenderer
         unsigned int photonStep = 1000;  // 光子数量常用步长
         ImGui::InputScalar("Photon Nums", ImGuiDataType_U32, &rs.photonCount, &photonStep, NULL, "%u");    // 光子数量 10000 ~ 100000
         ImGui::InputScalar("Photon K", ImGuiDataType_U32, &rs.photonNeighbors, &intStep, NULL, "%u");      // 密度估计近邻光子数
+
+        // 大作业 A1 · M1：渲染完成后保存图片
+        // 目录来自环境变量 NR_RENDER_OUT（由 render_M1.bat 设置），这里只填文件名，
+        // 所以同一个会话里连续渲染多张图，只要改这一格，不需要重启程序。
+        ImGui::Separator();
+        ImGui::Checkbox("Save Image##SaveImageCheck", &rs.saveImage);
+        if (rs.saveImage) {
+            // 输出目录：第一次显示时按「环境变量 NR_RENDER_OUT → 由 exe 路径推出的 doc/evidence/M1」初始化
+            static char dirBuf[512] = {0};
+            static char nameBuf[256] = {0};
+            static bool inited = false;
+            if (!inited) {
+                const char* env = getenv("NR_RENDER_OUT");
+                if (env && *env) {
+                    strncpy(dirBuf, env, sizeof(dirBuf) - 1);
+                }
+                else if (_pgmptr) {
+                    string exeDir = _pgmptr;
+                    const auto slash = exeDir.find_last_of("\\/");
+                    if (slash != string::npos) exeDir = exeDir.substr(0, slash);
+                    // exe 在 code/out/build/x64-Release 下，往上四级是仓库根
+                    string guess = exeDir + "\\..\\..\\..\\..\\doc\\evidence\\M1";
+                    char full[512] = {0};
+                    if (_fullpath(full, guess.c_str(), sizeof(full) - 1)) {
+                        strncpy(dirBuf, full, sizeof(dirBuf) - 1);
+                    }
+                }
+                inited = true;
+            }
+
+            ImGui::InputText("Dir##SaveImageDir", dirBuf, sizeof(dirBuf));
+            ImGui::InputText("File Name##SaveImageName", nameBuf, sizeof(nameBuf));
+            rs.saveDir = dirBuf;
+            rs.saveFileName = nameBuf;
+            ImGui::TextUnformatted("render end -> Dir\\File Name (png/bmp by extension)");
+        }
     }
 
     // 环境光设置界面

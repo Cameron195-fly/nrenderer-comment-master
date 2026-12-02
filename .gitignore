@@ -349,3 +349,9 @@ healthchecksdb
 # 模型资源（与编译产物 *.obj 同名，需显式放行）
 !resource/*.obj
 
+
+# A1 出图中间产物（最终图用 PNG）
+doc/evidence/**/*.bmp
+
+# imgui 运行时生成的界面布局缓存
+resource/imgui.ini

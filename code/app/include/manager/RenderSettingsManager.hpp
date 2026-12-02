@@ -15,6 +15,10 @@ namespace NRenderer
         // 实验四：光子映射参数
         unsigned int photonCount;       // 光子数量（10000 ~ 100000）
         unsigned int photonNeighbors;   // 密度估计时使用的近邻光子数 K
+        // 大作业 A1 · M1：渲染完成后把结果保存成图片
+        bool saveImage = false;
+        string saveFileName;
+        string saveDir;
         RenderSettings()
             : width             (500)
             , height            (500)
