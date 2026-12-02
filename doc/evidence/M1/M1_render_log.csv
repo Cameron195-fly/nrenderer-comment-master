@@ -1,0 +1,10 @@
+file,scene,renderer,width,height,spp,depth,aspect,seconds,area_samples,machine,notes
+M1_01_area_softshadow.png,ray_tracing_area.scn,RayTracingKDTree,1920,1080,64,6,1.777778,6.976,543525769,,面积光 0.7x0.7 IRV 9.4 单光源
+M1_02_point_hardshadow.png,ray_tracing_point_light.scn,RayTracingKDTree,1920,1080,64,6,1.777778,3.299,0,,点光源 IRV 0.7 硬阴影对照
+M1_03_penumbra_s1.png,ray_tracing_area_s1.scn,RayTracingKDTree,1024,1024,32,6,1,2.009,139944242,,面积光 0.2x0.2 IRV 115.15
+M1_04_penumbra_s2.png,ray_tracing_area_s2.scn,RayTracingKDTree,1024,1024,32,6,1,2.022,139926680,,面积光 0.6x0.6 IRV 12.795
+M1_05_penumbra_s3.png,ray_tracing_area_s3.scn,RayTracingKDTree,1024,1024,32,6,1,2.580,139857350,,面积光 1.2x1.2 IRV 3.199
+M1_06_penumbra_s4.png,ray_tracing_area_s4.scn,RayTracingKDTree,1024,1024,32,6,1,2.610,139721924,,面积光 2.0x2.0 IRV 1.1515
+M1_07_directional.png,ray_tracing_directional.scn,RayTracingKDTree,1024,1024,32,6,1,0.919,0,,平行光 IRV 1.2 D 0.30 -0.50 1.00
+M1_08_spot.png,ray_tracing_spot_light.scn,RayTracingKDTree,1024,1024,32,6,1,0.817,0,,聚光灯 IRV 0.9 hotSpot 0.35 fallout 0.55
+M1_11_penumbra_mosaic.png,(由 M1_03~M1_06 拼接),-,4120,1024,-,-,-,-,-,,四档光源 0.2/0.6/1.2/2.0 横向对比
