@@ -1,0 +1,5 @@
+file,scene,renderer,width,height,spp,depth,aspect,seconds,env_map,notes
+M2_01_ibl_ambient.png,ray_tracing_ambient_ibl.scn,RayTracingKDTree,1920,1080,64,6,1.777778,8.028,wallhaven-8o77d1.jpg,面积光+环境光 背景命中3924533 环境光着色142333937
+M2_02_ibl_only.png,ray_tracing_ibl_only.scn,RayTracingKDTree,1920,1080,64,6,1.777778,2.966,wallhaven-8o77d1.jpg,纯IBL无光源 背景命中3924435 环境光着色142334395
+M2_03_noenv_black.png,ray_tracing_ibl_only.scn(Ambient=Constant 0),RayTracingKDTree,1920,1080,64,6,1.777778,2.016,,关闭环境光对照 全黑
+M2_04_ibl_texture2.png,ray_tracing_ibl_only.scn(UI换贴图),RayTracingKDTree,1920,1080,64,6,1.777778,2.946,wallhaven-q2212q.jpg,换贴图对照 背景命中3924435
