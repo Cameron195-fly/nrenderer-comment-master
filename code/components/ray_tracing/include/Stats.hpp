@@ -37,6 +37,9 @@ namespace RayTracing
         size_t envMissRays  = 0;   // 未命中几何体、查环境贴图的次数
         size_t envDiffuse   = 0;   // 叠加了环境光漫反射项的着色点
 
+        // 大作业 A1 · M3：GGX 蒙特卡洛估计器
+        size_t ggxBsdfRays  = 0;   // GGX 表面按 BRDF 采样出的递归光线
+
         void reset() {
             *this = RenderStats{};
         }
@@ -57,6 +60,7 @@ namespace RayTracing
             areaSamples     += o.areaSamples;
             envMissRays     += o.envMissRays;
             envDiffuse      += o.envDiffuse;
+            ggxBsdfRays     += o.ggxBsdfRays;
         }
     };
 }

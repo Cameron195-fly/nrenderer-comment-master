@@ -246,7 +246,22 @@ namespace RayTracing
             }
         }
 
-        // 3. 递归追踪反射光线（镜面/金属材质）
+        // 3. GGX 微表面材质（大作业 A1 · M3）：从"确定性递归"改为"蒙特卡洛估计"
+        //    (1) 直接光：仍用光源采样，BRDF 里包含 GGX 镜面瓣，因此直接光会带出高光；
+        //    (2) 间接光：按 BRDF 重要性采样一个方向，乘以 f·cos/pdf 后递归。
+        if (shader->isGgx()) {
+            if (depth < maxDepth) {
+                const BsdfSample bs = shader->sampleBsdf(in, normal, rnd.next(), rnd.next());
+                if (bs.valid) {
+                    threadStats.ggxBsdfRays++;
+                    const Ray nextRay{hitPoint + normal * (RT_EPSILON * 8.f), bs.direction};
+                    color += trace(nextRay, depth + 1, rnd, threadStats) * bs.weight;
+                }
+            }
+            return color;
+        }
+
+        // 4. 递归追踪反射光线（镜面/金属材质）
         if (shader->isMirror() && depth < maxDepth) {
             const Vec3 reflectDir = glm::normalize(glm::reflect(ray.direction, normal));
             threadStats.reflectRays++;

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Shader.hpp"
+#include "Ggx.hpp"        // GGX 微表面材质（大作业 A1 · M3）
 #include "geometry/vec.hpp"
 
 namespace RayTracing
@@ -100,6 +101,7 @@ namespace RayTracing
             case 2:  return make_shared<Dielectric>(mtl, textures);
             case 3:  return make_shared<Conductor>(mtl, textures);
             case 4:  return make_shared<Plastic>(mtl, textures);
+            case 5:  return make_shared<Ggx>(mtl, textures);        // 大作业 A1 · M3
             default: return make_shared<Lambertian>(mtl, textures);
             }
         }

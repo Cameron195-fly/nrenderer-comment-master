@@ -18,6 +18,17 @@ namespace RayTracing
 
     constexpr float RT_PI = 3.1415926535898f;
 
+    // BRDF 重要性采样的结果（大作业 A1 · M3）
+    // direction: 采样得到的出射方向（世界坐标，已归一化）
+    // weight   : f_r · cosθ / pdf，直接乘到递归追踪的返回值上
+    struct BsdfSample
+    {
+        Vec3 direction = {0.f, 0.f, 1.f};
+        RGB  weight    = {0.f, 0.f, 0.f};
+        float pdf      = 0.f;
+        bool valid     = false;
+    };
+
     class Shader
     {
     protected:
@@ -41,6 +52,17 @@ namespace RayTracing
         // 漫反射反照率：用于叠加环境光（IBL）的漫反射项（大作业 A1 · M2）。
         // 纯镜面 / 纯透射返回 0 —— 它们的环境光来自递归的反射/折射光线。
         virtual RGB albedo() const { return Vec3{1.f, 1.f, 1.f}; }
+
+        // 是否为 GGX 微表面材质（大作业 A1 · M3）
+        // true 时 trace() 会走"蒙特卡洛估计器"分支：直接光用光源采样，
+        // 间接光用 BRDF 重要性采样递归。
+        virtual bool isGgx() const { return false; }
+
+        // 按 BRDF 重要性采样一个出射方向（只有 GGX 实现）
+        virtual BsdfSample sampleBsdf(const Vec3& in, const Vec3& normal, float u1, float u2) const {
+            (void)in; (void)normal; (void)u1; (void)u2;
+            return BsdfSample{};
+        }
 
         // 是否为理想镜面（导体材质）：需要递归追踪反射光线
         virtual bool isMirror() const { return false; }
