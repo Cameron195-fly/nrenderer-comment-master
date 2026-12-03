@@ -1,0 +1,64 @@
+# GGX 白色炉测试场景（大作业 A1 · M3）
+# 手写场景：没有房间、没有光源，只有 4 个纯白金属球 + 纯白环境贴图。
+#
+# 预期（理想情况）：金属不吸收能量，球应当**完全隐入白色背景**。
+# 实际情况：单次散射 GGX 在粗糙度较高时会丢能量，球会变暗 —— 越粗糙越暗。
+# 这与 doc/M3_GGX微表面.md 第 3 节的数值（0.9997 / 0.9890 / 0.6921 / 0.3297）一一对应。
+#
+# 相机：点 UI 的 "Cornell Box Camera Preset"
+
+Begin Material
+
+# metallic=1 且 baseColor=1 -> F0=1，纯白金属（不吸收）
+Material FurnaceR05 5
+Prop baseColor RGB 1 1 1
+Prop roughness Float 0.05
+Prop metallic Float 1.0
+
+Material FurnaceR30 5
+Prop baseColor RGB 1 1 1
+Prop roughness Float 0.30
+Prop metallic Float 1.0
+
+Material FurnaceR70 5
+Prop baseColor RGB 1 1 1
+Prop roughness Float 0.70
+Prop metallic Float 1.0
+
+Material FurnaceR100 5
+Prop baseColor RGB 1 1 1
+Prop roughness Float 1.00
+Prop metallic Float 1.0
+
+End
+
+Begin Model
+Model Spheres
+
+Sphere Ball0 FurnaceR05
+N 0 0 1
+P -0.90 0.0 2.50
+R 0.28
+
+Sphere Ball1 FurnaceR30
+N 0 0 1
+P -0.30 0.0 2.50
+R 0.28
+
+Sphere Ball2 FurnaceR70
+N 0 0 1
+P 0.30 0.0 2.50
+R 0.28
+
+Sphere Ball3 FurnaceR100
+N 0 0 1
+P 0.90 0.0 2.50
+R 0.28
+
+End
+
+# 纯白环境贴图（线性 1.0）
+Begin Ambient
+Type EnvironmentMap
+MapTexture textures\white_env.png
+End
