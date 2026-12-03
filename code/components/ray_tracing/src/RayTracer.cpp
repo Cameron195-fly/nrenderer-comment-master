@@ -601,6 +601,13 @@ namespace RayTracing
                      + " 次, 漫反射环境光着色 " + formatNumber(stats.envDiffuse) + " 次");
         }
 
+        // 大作业 A1 · M3：GGX 材质走的是"BRDF 重要性采样 + 递归"，
+        // 这个计数能直接说明蒙特卡洛估计器在跑（也便于对比不同 spp 的图）。
+        if (stats.ggxBsdfRays > 0) {
+            logger.log("[RayTracing] GGX: 按 BRDF 重要性采样 " + formatNumber(stats.ggxBsdfRays)
+                     + " 条递归光线, 每像素采样 " + to_string(samples) + " 次");
+        }
+
         if (useAccel && !kdTree.empty()) {
             logger.log("[RayTracing] KD-Tree 遍历: 节点访问 " + formatNumber(stats.nodeVisits)
                      + " 次, 包围盒测试 " + formatNumber(stats.boxTests) + " 次");
