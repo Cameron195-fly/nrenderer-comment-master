@@ -1,0 +1,131 @@
+# GGX 微表面粗糙度阶梯场景（大作业 A1 · M3）
+# 场景说明见 doc/M3_GGX微表面.md 第 5 节。
+#
+# 布局约束（改动前请先看 doc 第 5 节）：
+#   1) 深度：相机垂直视场 40°，深度 z 处画面只覆盖 y ∈ ±0.364·z；
+#      球坐在底面 y = -1，所以球心必须 z ≥ 2.75 才能完整入镜。取 z = 3.15。
+#   2) 横向：5 颗 r = 0.25 的球按 0.55 间距排开，最右球 x + r = 1.35，
+#      因此房间左右各加宽到 ±1.4（原康奈尔盒是 ±1.0）。
+#
+# 相机：点 UI 的 "Cornell Box Camera Preset"（position 0,0,0 / lookAt 0,0,1028 / fov 40）
+# Aspect 用 1.777778（1920x1080）。
+
+Begin Material
+
+# ---- 房间材质：旧材质（Lambert，type 缺省 0），不带 1/π，见 doc 第 2 节 ----
+Material White
+Prop diffuseColor RGB 0.73 0.73 0.73
+
+Material Red
+Prop diffuseColor RGB 0.63 0.065 0.05
+
+Material Green
+Prop diffuseColor RGB 0.14 0.45 0.091
+
+# ---- 新增材质类型 5 = GGX 微表面 ----
+# metallic = 1 -> F0 = baseColor（金属）；metallic = 0 -> F0 = 0.04（绝缘体）
+
+Material MetalR05 5
+Prop baseColor RGB 0.90 0.90 0.90
+Prop roughness Float 0.05
+Prop metallic Float 1.0
+
+Material MetalR25 5
+Prop baseColor RGB 0.80 0.65 0.45
+Prop roughness Float 0.25
+Prop metallic Float 1.0
+
+# 绝缘体：漫反射底 + 锐利高光，用来展示 GGX 镜面瓣落在漫反射表面上
+Material GlossyDielectric 5
+Prop baseColor RGB 0.75 0.20 0.18
+Prop roughness Float 0.15
+Prop metallic Float 0.0
+
+Material MetalR55 5
+Prop baseColor RGB 0.65 0.72 0.85
+Prop roughness Float 0.55
+Prop metallic Float 1.0
+
+Material MetalR90 5
+Prop baseColor RGB 0.85 0.80 0.55
+Prop roughness Float 0.90
+Prop metallic Float 1.0
+
+End
+
+# ---- 房间：五个平面（朝内法线），前面 z=1 开口给相机，左右加宽到 ±1.4 ----
+Begin Model
+Model Room
+
+Plane LeftWall Red
+N 1 0 0
+P -1.4 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane RightWall Green
+N -1 0 0
+P 1.4 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane Floor White
+N 0 1 0
+P -1.4 -1 1
+U 2.8 0 0
+V 0 0 3
+
+Plane Ceiling White
+N 0 -1 0
+P -1.4 1.5 1
+U 2.8 0 0
+V 0 0 3
+
+Plane BackWall White
+N 0 0 -1
+P -1.4 -1 4
+U 2.8 0 0
+V 0 2.5 0
+
+End
+
+# ---- 5 颗球：从"镜面"到"接近漫反射"，全部坐在地面上 (y = -1 + R = -0.75) ----
+Begin Model
+Model Ladder
+
+Sphere Ball05 MetalR05
+N 0 0 1
+P -1.10 -0.75 3.15
+R 0.25
+
+Sphere Ball25 MetalR25
+N 0 0 1
+P -0.55 -0.75 3.15
+R 0.25
+
+Sphere BallGlossy GlossyDielectric
+N 0 0 1
+P 0.00 -0.75 3.15
+R 0.25
+
+Sphere Ball55 MetalR55
+N 0 0 1
+P 0.55 -0.75 3.15
+R 0.25
+
+Sphere Ball90 MetalR90
+N 0 0 1
+P 1.10 -0.75 3.15
+R 0.25
+
+End
+
+# 面积光：边长 0.7，法线朝下，居中于 x ∈ [-0.35, 0.35]
+# IRV = 9.4·π ≈ 29.531：GGX 用物理正确的 1/π，同亮度要把 M1 的 9.4 乘 π（doc 第 2 节）
+Begin Light
+Area TopLight
+IRV 29.531 29.531 29.531
+P -0.35 1.48 2.05
+U 0.7 0 0
+V 0 0 0.7
+End
