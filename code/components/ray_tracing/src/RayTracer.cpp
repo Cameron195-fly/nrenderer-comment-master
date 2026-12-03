@@ -72,7 +72,15 @@ namespace RayTracing
         // 每像素采样数（抗锯齿）与最大递归深度
         samples = (int)scene.renderOption.samplesPerPixel;
         if (samples < 1) samples = 1;
-        if (samples > 64) samples = 64;
+        // 大作业 A1 · M3：实验三遗留的上限是 64，GGX / 路径追踪需要更高的每像素采样数
+        // （256~1024 很常见）。放宽到 4096，同时把被夹紧的情况打印出来，避免"界面上填了 256
+        // 日志却显示 64"这种难以察觉的错位。
+        const int kMaxSamples = 4096;
+        if (samples > kMaxSamples) {
+            getServer().logger.warning("[RayTracing] 每像素采样数被限制为 " + to_string(kMaxSamples)
+                                     + "（请求 " + to_string(samples) + "）");
+            samples = kMaxSamples;
+        }
         maxDepth = (int)scene.renderOption.depth;
         if (maxDepth < 0) maxDepth = 0;
         if (maxDepth > 16) maxDepth = 16;
