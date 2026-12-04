@@ -1,0 +1,4 @@
+file,scene,renderer,width,height,spp,depth,aspect,seconds,ggx_rays,rays,notes
+M3_01_ggx_ladder.png,ray_tracing_ggx.scn,RayTracingKDTree,1920,1080,1024,6,1.777778,127.062,230720095,2354084405,粗糙度阶梯 主图 金属0.05/0.25 + 绝缘体0.15 + 金属0.55/0.90 IRV 14.77
+M3_02_ggx_ladder_64spp.png,ray_tracing_ggx.scn,RayTracingKDTree,1920,1080,64,6,1.777778,8.328,14419095,147129495,同场景 64 spp 噪点对照 引出 M4 的 NEE+MIS
+M3_03_furnace.png,ray_tracing_furnace.scn,RayTracingKDTree,1024,1024,256,6,1.000000,7.079,39211492,307646948,白色炉测试 F0=1 纯金属 + 纯白环境贴图 无光源 环境光着色0次
