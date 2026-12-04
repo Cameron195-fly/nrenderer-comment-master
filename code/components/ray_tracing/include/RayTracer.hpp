@@ -56,6 +56,11 @@ namespace RayTracing
         int samples = 1;                    // 每像素采样数
         unsigned int threadNum = 1;         // 渲染线程数
 
+        // 大作业 A1 · M4：积分器
+        //   0 = DIRECT     直接光采样 + 单次递归（M1–M3 的行为，默认）
+        //   1 = PATHTRACE  NEE + MIS + 俄罗斯轮盘 + 可命中光源
+        int integrator = 0;
+
         unsigned int renderWidth = 0;       // 本次渲染的宽度
         unsigned int renderHeight = 0;      // 本次渲染的高度
         double buildTimeMs = 0.0;           // 加速结构构建耗时
@@ -107,6 +112,46 @@ namespace RayTracing
 
         // 求最近交点（根据开关决定是否走 KD-Tree）
         HitRecord closestHit(const Ray& ray, float tMin, float tMax, RenderStats& threadStats);
+
+        // ------------------ 大作业 A1 · M4：路径追踪 ------------------
+        // 场景求交结果：物体与"可命中的面积光"一起比较，取最近者
+        struct SceneHit
+        {
+            bool         object  = false;   // 命中普通物体
+            HitRecord    record  = {};      // 物体命中记录
+            bool         light   = false;   // 命中面积光
+            AreaLightHit areaHit = {};      // 面积光命中信息（t / 法线 / 面积）
+            int          lightIndex = -1;   // 命中的光源下标
+        };
+
+        // 最近交点（把面积光也当成可求交的几何体）
+        SceneHit closestHitAll(const Ray& ray, float tMin, float tMax, RenderStats& threadStats);
+
+        // 环境（背景）辐射：有环境贴图查贴图，否则用常量环境光
+        RGB envRadiance(const Vec3& dir) const;
+
+        // 路径追踪主循环（迭代式，含俄罗斯轮盘）
+        RGB tracePath(const Ray& ray, int depth, Random& rnd, RenderStats& threadStats);
+
+        // 单个顶点的下一事件估计（NEE），面积光走 MIS，delta 光源权重恒为 1
+        Vec3 neeMIS(const Vec3& hitPoint, const Vec3& normal, const Vec3& in,
+                    const SharedShader& shader, Random& rnd, RenderStats& threadStats);
+
+        // MIS 的 power heuristic（β = 2）：w(A) = pA² / (pA² + pB²)
+        // 两个策略的权重仍然满足 w(A) + w(B) = 1，所以估计量无偏。
+        //
+        // 为什么不用 balance heuristic（β = 1）：在小面积光 + 漫反射的构型里，
+        // balance 会给"几乎打不到光源"的 BSDF 策略分配 2%~3% 的份额，而它一旦命中
+        // 就贡献掉一整个期望值 —— 实测相对方差 15.3%，比纯 NEE 的 2.9% 还差。
+        // 换成 β = 2 后该构型降到 3.0%（与纯 NEE 持平），而 GGX 高光面上
+        // "两种策略互补"的收益仍然保留（见 doc/M4 的数值验证一节）。
+        static float misWeight(float pdfA, float pdfB) {
+            const float a = pdfA * pdfA;
+            const float b = pdfB * pdfB;
+            const float sum = a + b;
+            if (!(sum > 1e-12f)) return 0.f;
+            return a / sum;
+        }
 
         // 伽马校正
         RGB gamma(const RGB& rgb) const;

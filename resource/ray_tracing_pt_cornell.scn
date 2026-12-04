@@ -1,0 +1,105 @@
+# 路径追踪演示场景（大作业 A1 · M4）
+#
+# 用途：在 UI 里把 Integrator 切到 "PathTracing" 后渲染，用来展示
+#   1) 漫反射全局光照 -> 红墙绿墙的颜色会溢到地面和球上（DIRECT 模式没有）；
+#   2) 镜面球里能看见"亮着的灯"（M1–M3 里光源不可命中，镜子里看不到灯）；
+#   3) GGX 金属球上的高光由 NEE + MIS 采样，噪声比纯 BRDF 采样低得多。
+#
+# 相机：点 UI 的 "Cornell Box Camera Preset"（position 0,0,0 / lookAt 0,0,1028 / fov 40）
+# Aspect 用 1.777778（1920x1080）；Depth 建议 8（PT 模式深度由俄罗斯轮盘控制，这里只是上限）。
+#
+# 约定：房间四壁是旧 Lambert 材质（响应 albedo·cosθ，不含 1/π），所以光源 IRV 用 9.4
+#      与 M1 一致；镜子(type 3) 与金属(type 5, metallic=1) 都没有漫反射项，
+#      不受这个约定影响，因此这里不需要像 M3 那样把 IRV 乘 π。
+
+Begin Material
+
+Material White
+Prop diffuseColor RGB 0.73 0.73 0.73
+
+Material Red
+Prop diffuseColor RGB 0.63 0.065 0.05
+
+Material Green
+Prop diffuseColor RGB 0.14 0.45 0.091
+
+# 类型 3 = 导体（纯镜面）
+Material Mirror 3
+Prop reflect RGB 0.97 0.97 0.97
+
+# 类型 5 = GGX 微表面（metallic=1 -> 没有漫反射项，与 Lambert 房间不冲突）
+Material GlossyMetal 5
+Prop baseColor RGB 0.95 0.90 0.80
+Prop roughness Float 0.20
+Prop metallic Float 1.0
+
+End
+
+# ---- 房间：五个平面（朝内法线），前面 z=1 开口给相机 ----
+Begin Model
+Model Room
+
+Plane LeftWall Red
+N 1 0 0
+P -1 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane RightWall Green
+N -1 0 0
+P 1 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane Floor White
+N 0 1 0
+P -1 -1 1
+U 2 0 0
+V 0 0 3
+
+Plane Ceiling White
+N 0 -1 0
+P -1 1.5 1
+U 2 0 0
+V 0 0 3
+
+Plane BackWall White
+N 0 0 -1
+P -1 -1 4
+U 2 0 0
+V 0 2.5 0
+
+End
+
+# ---- 三个球：漫反射白球 / 镜面球 / 粗糙金属球 ----
+# 深度约束：相机垂直视场 40°，深度 z 处画面只覆盖 y ∈ ±0.364·z；球坐在地面 y=-1，
+# 因此球心 z 必须 >= 2.75 才不会出画（与 M3 的推导相同）。
+Begin Model
+Model Objects
+
+Sphere WhiteBall White
+N 0 0 1
+P -0.55 -0.68 3.15
+R 0.32
+
+Sphere GlossyBall GlossyMetal
+N 0 0 1
+P 0.35 -0.68 3.05
+R 0.32
+
+Sphere MirrorBall Mirror
+N 0 0 1
+P -0.12 -0.84 2.90
+R 0.16
+
+End
+
+# 面积光：0.5x0.5，IRV 9.4（与 M1 同约定），悬在镜面球的前上方，
+# 这样镜面球的上半部分能直接看到灯（DIRECT 模式下这里是天花板）。单面发光，法线朝下。
+Begin Light
+Area TopLight
+IRV 9.4 9.4 9.4
+P -0.25 1.42 2.10
+U 0.5 0 0
+V 0 0 0.5
+End

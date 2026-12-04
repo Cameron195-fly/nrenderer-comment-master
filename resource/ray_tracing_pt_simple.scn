@@ -1,0 +1,83 @@
+# 路径追踪的“同门对比”场景（大作业 A1 · M4）
+#
+# 用途：这个场景**全部是 Lambert 材质**，因为框架自带的渲染器 SimplePathTracer
+# 只支持 Lambertian。用同一场景、同一相机、同一 spp，分别跑：
+#   - 内置 SimplePathTracer（纯 BRDF 采样的暴力路径追踪：无 NEE、无 MIS、无俄罗斯轮盘）
+#   - 本组件的 PathTracing 模式（NEE + MIS + 俄罗斯轮盘）
+# 两者的画面应当接近，但同 spp 下噪声差别明显 —— 这就是“采样算法改进”的直接证据。
+#
+# 注意：SimplePathTracer 在深度耗尽时返回 scene.ambient.constant（默认黑色），
+# 所以 Depth 要设得足够大（建议 8），否则它会比真实值偏暗。
+#
+# 相机：Cornell Box Camera Preset；Aspect 1.777778（1920x1080）。
+
+Begin Material
+
+Material White
+Prop diffuseColor RGB 0.73 0.73 0.73
+
+Material Red
+Prop diffuseColor RGB 0.63 0.065 0.05
+
+Material Green
+Prop diffuseColor RGB 0.14 0.45 0.091
+
+End
+
+Begin Model
+Model Room
+
+Plane LeftWall Red
+N 1 0 0
+P -1 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane RightWall Green
+N -1 0 0
+P 1 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane Floor White
+N 0 1 0
+P -1 -1 1
+U 2 0 0
+V 0 0 3
+
+Plane Ceiling White
+N 0 -1 0
+P -1 1.5 1
+U 2 0 0
+V 0 0 3
+
+Plane BackWall White
+N 0 0 -1
+P -1 -1 4
+U 2 0 0
+V 0 2.5 0
+
+End
+
+Begin Model
+Model Objects
+
+Sphere WhiteBall White
+N 0 0 1
+P -0.55 -0.68 3.15
+R 0.32
+
+Sphere WhiteBall2 White
+N 0 0 1
+P 0.35 -0.68 3.05
+R 0.32
+
+End
+
+Begin Light
+Area TopLight
+IRV 9.4 9.4 9.4
+P -0.25 1.42 2.10
+U 0.5 0 0
+V 0 0 0.5
+End

@@ -1,4 +1,4 @@
-﻿// 光线与几何体的相交测试实现（实验三）
+// 光线与几何体的相交测试实现（实验三）
 #include "intersections/intersections.hpp"
 
 namespace RayTracing::Intersection
@@ -113,5 +113,44 @@ namespace RayTracing::Intersection
         box.expand(triangle.v2);
         box.expand(triangle.v3);
         return box;
+    }
+
+    // 光线与矩形面积光求交（大作业 A1 · M4）
+    // 单面发光：只有从发光面一侧射来的光线才算命中（dot(ray.direction, n) < 0）。
+    // u、v 不一定正交，所以用 2x2 线性方程组把交点换算成 (a, b) 局部坐标，
+    // 再判断 0 <= a,b <= 1 —— 这样斜着的矩形灯也能正确求交。
+    AreaLightHit xAreaLight(const Ray& ray, const AreaLight& light, float tMin, float tMax) {
+        AreaLightHit result;
+        const Vec3 nCross = glm::cross(light.u, light.v);
+        const float areaSize = glm::length(nCross);
+        if (areaSize < 1e-10f) return result;              // 退化的面光源
+        const Vec3 n = nCross / areaSize;                  // 发光面法线（指向发光方向）
+
+        const float denom = glm::dot(ray.direction, n);
+        // 背面不发光：从发光方向看过去（denom > 0）应当什么也看不到
+        if (denom >= -1e-7f) return result;
+
+        const float t = glm::dot(light.position - ray.origin, n) / denom;
+        if (t < tMin || t > tMax) return result;
+
+        const Vec3 p = ray.origin + t * ray.direction;
+        const Vec3 w = p - light.position;
+        const float uu = glm::dot(light.u, light.u);
+        const float vv = glm::dot(light.v, light.v);
+        const float uv = glm::dot(light.u, light.v);
+        const float det = uu * vv - uv * uv;
+        if (fabsf(det) < 1e-12f) return result;
+        const float wu = glm::dot(w, light.u);
+        const float wv = glm::dot(w, light.v);
+        const float a = (wu * vv - wv * uv) / det;
+        const float b = (wv * uu - wu * uv) / det;
+        if (a < 0.f || a > 1.f || b < 0.f || b > 1.f) return result;
+
+        result.hit    = true;
+        result.t      = t;
+        result.point  = p;
+        result.normal = n;
+        result.area   = areaSize;
+        return result;
     }
 }

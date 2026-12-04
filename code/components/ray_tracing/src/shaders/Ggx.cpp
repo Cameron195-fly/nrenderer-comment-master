@@ -62,11 +62,6 @@ namespace RayTracing
         return evalBrdf(in, out, normal) * NdotL;
     }
 
-    // 用于"两瓣相对能量"的亮度权（只影响采样策略，不影响估计的无偏性）
-    static float luminanceOf(const RGB& c) {
-        return 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z;
-    }
-
     BsdfSample Ggx::sampleBsdf(const Vec3& in, const Vec3& normal, float u1, float u2, float u3) const {
         BsdfSample result;
         result.valid = false;
@@ -84,11 +79,8 @@ namespace RayTracing
         // 采样方向全挤在镜面反射方向，偶发的掠射样本会让 f·cos/pdf 爆掉，
         // 表现为球面上的萤火虫。改成混合采样后 pdf 取两瓣的加权和，估计仍然无偏，
         // 但绝缘体的相对噪声从 15~29% 降到 1% 量级。
-        const float specEnergy = luminanceOf(f0());
-        const float diffEnergy = (1.f - specEnergy) * (1.f - metallic) * luminanceOf(baseColor);
-        float pSpec = 0.f;
-        if (specEnergy + diffEnergy > 1e-6f) pSpec = specEnergy / (specEnergy + diffEnergy);
-        pSpec = std::min(std::max(pSpec, 0.f), 1.f);
+        // 注意：这个概率与 pdfBsdf() 必须来自同一个函数（MIS 的权重靠它配对）。
+        const float pSpec = specularLobeProbability();
 
         // 以 N 为轴建立切空间
         const Vec3 helper = (fabsf(N.y) < 0.999f) ? Vec3{0.f, 1.f, 0.f} : Vec3{1.f, 0.f, 0.f};

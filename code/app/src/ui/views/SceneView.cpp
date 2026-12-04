@@ -1,4 +1,4 @@
-﻿#include "ui/views/SceneView.hpp"
+#include "ui/views/SceneView.hpp"
 #include "asset/SceneBuilder.hpp"
 
 // 场景视图实现文件
@@ -73,6 +73,22 @@ namespace NRenderer
         unsigned int photonStep = 1000;  // 光子数量常用步长
         ImGui::InputScalar("Photon Nums", ImGuiDataType_U32, &rs.photonCount, &photonStep, NULL, "%u");    // 光子数量 10000 ~ 100000
         ImGui::InputScalar("Photon K", ImGuiDataType_U32, &rs.photonNeighbors, &intStep, NULL, "%u");      // 密度估计近邻光子数
+
+        // 大作业 A1 · M4：积分器
+        //   Direct      = 直接光采样 + 单次递归（M1–M3 的行为，默认值，保证既有证据可复现）
+        //   PathTracing = NEE + MIS + 俄罗斯轮盘 + 可命中光源（M4 的新积分器）
+        ImGui::Separator();
+        static const char* kIntegratorNames[] = {
+            "Direct (M1-M3: light sampling + 1 bounce)",
+            "PathTracing (M4: NEE + MIS + Russian roulette)"
+        };
+        int integratorIndex = (rs.integrator == 1) ? 1 : 0;
+        if (ImGui::Combo("Integrator##IntegratorCombo", &integratorIndex, kIntegratorNames, 2)) {
+            rs.integrator = integratorIndex;
+        }
+        if (rs.integrator == 1) {
+            ImGui::TextUnformatted("  pathtrace: area lights become hit-able, IBL diffuse term is off");
+        }
 
         // 大作业 A1 · M1：渲染完成后保存图片
         // 目录来自环境变量 NR_RENDER_OUT（由 render_M1.bat 设置），这里只填文件名，

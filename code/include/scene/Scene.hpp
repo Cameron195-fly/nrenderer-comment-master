@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef __NR_SCENE_HPP__
 #define __NR_SCENE_HPP__
 
@@ -23,6 +23,10 @@ namespace NRenderer
         bool saveImage = false;         // 是否保存
         string saveFileName;            // 文件名
         string saveDir;                 // 输出目录（空 = 用 NR_RENDER_OUT，再空 = exe 所在目录）
+        // 大作业 A1 · M4：积分器选择
+        //   0 = DIRECT     直接光采样 + 单次递归（M1–M3 的行为，默认，保证既有证据可复现）
+        //   1 = PATHTRACE  路径追踪：NEE + MIS + 俄罗斯轮盘 + 可命中光源
+        int integrator = 0;
         RenderOption()
             : width             (500)
             , height            (500)

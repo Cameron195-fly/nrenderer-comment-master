@@ -33,6 +33,11 @@ namespace RayTracing
     using namespace NRenderer;
     using namespace std;
 
+    // 亮度权：只用于决定"两瓣之间采样哪一瓣"的概率，不影响估计的无偏性
+    inline float rtLuminance(const RGB& c) {
+        return 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z;
+    }
+
     class Ggx : public Shader
     {
     private:
@@ -107,6 +112,34 @@ namespace RayTracing
         // 供测试/报告使用
         inline float getRoughness() const { return roughness; }
         inline float getMetallic() const { return metallic; }
+
+        // ---- 大作业 A1 · M4：MIS 需要"这个方向被 BSDF 采样采到"的 pdf ----
+        // 与 sampleBsdf 用的是同一套两瓣混合策略，所以两处必须调用同一个瓣概率函数。
+        inline float specularLobeProbability() const {
+            const float specE = rtLuminance(f0());
+            const float diffE = (1.f - specE) * (1.f - metallic) * rtLuminance(baseColor);
+            if (specE + diffE <= 1e-6f) return 0.f;
+            return std::min(std::max(specE / (specE + diffE), 0.f), 1.f);
+        }
+
+        inline float pdfBsdf(const Vec3& in, const Vec3& out, const Vec3& normal) const override {
+            const Vec3 N = glm::normalize(normal);
+            const Vec3 V = glm::normalize(in);
+            const Vec3 L = glm::normalize(out);
+            const float NdotL = glm::dot(N, L);
+            if (NdotL <= 0.f) return 0.f;
+
+            const Vec3 Hsum = V + L;
+            const float hlen = glm::length(Hsum);
+            if (hlen < 1e-6f) return 0.f;
+            const Vec3 H = Hsum / hlen;
+            const float VdotH = std::max(1e-4f, glm::dot(V, H));
+            const float NdotH = std::max(0.f, glm::dot(N, H));
+            const float pdfSpec = distributionGGX(NdotH) * NdotH / (4.f * VdotH);
+            const float pdfCos = NdotL / 3.14159265358979f;
+            const float p = specularLobeProbability();
+            return p * pdfSpec + (1.f - p) * pdfCos;
+        }
     };
 }
 

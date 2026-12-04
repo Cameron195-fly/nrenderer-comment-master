@@ -1,4 +1,4 @@
-﻿// 具体材质着色器实现（实验三）
+// 具体材质着色器实现（实验三）
 #include "shaders/Shaders.hpp"
 
 namespace RayTracing
@@ -33,6 +33,38 @@ namespace RayTracing
         return diffuseColor * ndotl;
     }
 
+    // 大作业 A1 · M4：余弦加权采样漫反射半球方向
+    //   pdf  = cosθ / π
+    //   weight = f·cos/pdf ，其中 f = albedo（沿用框架"省略 1/π"的约定）→ weight = albedo·π
+    BsdfSample Lambertian::sampleDiffuse(const Vec3& in, const Vec3& normal, float u1, float u2) const {
+        BsdfSample result;
+        const Vec3 N = glm::normalize(normal);
+        const Vec3 V = glm::normalize(in);
+        if (glm::dot(N, V) <= 0.f) return result;
+
+        Vec3 T{}, B{};
+        buildOnb(N, T, B);
+        const float r   = sqrtf(std::max(0.f, u1));
+        const float z   = sqrtf(std::max(0.f, 1.f - u1));
+        const float phi = 2.f * RT_PI * u2;
+        const Vec3 L = glm::normalize(T * (r * cosf(phi)) + B * (r * sinf(phi)) + N * z);
+
+        const float NdotL = glm::dot(N, L);
+        if (NdotL <= 0.f) return result;
+
+        result.direction = L;
+        result.pdf       = NdotL / RT_PI;
+        result.weight    = diffuseColor * RT_PI;
+        result.valid     = true;
+        return result;
+    }
+
+    float Lambertian::pdfBsdf(const Vec3& in, const Vec3& out, const Vec3& normal) const {
+        (void)in;
+        const float NdotL = glm::dot(glm::normalize(normal), glm::normalize(out));
+        return (NdotL > 0.f) ? (NdotL / RT_PI) : 0.f;
+    }
+
     // --------------------------------- Phong --------------------------------
     Phong::Phong(Material& mtl, vector<Texture>& textures)
         : Shader(mtl, textures)
@@ -54,6 +86,43 @@ namespace RayTracing
         if (spec < 0.f) return diffuse;
         spec = powf(spec, specularEx);
         return diffuse + specularColor * spec;
+    }
+
+    // 大作业 A1 · M4：PT 模式下 Phong 只把漫反射瓣交给 BSDF 采样（高光由 NEE 全权负责）
+    BsdfSample Phong::sampleDiffuse(const Vec3& in, const Vec3& normal, float u1, float u2) const {
+        BsdfSample result;
+        const Vec3 N = glm::normalize(normal);
+        const Vec3 V = glm::normalize(in);
+        if (glm::dot(N, V) <= 0.f) return result;
+
+        Vec3 T{}, B{};
+        buildOnb(N, T, B);
+        const float r   = sqrtf(std::max(0.f, u1));
+        const float z   = sqrtf(std::max(0.f, 1.f - u1));
+        const float phi = 2.f * RT_PI * u2;
+        const Vec3 L = glm::normalize(T * (r * cosf(phi)) + B * (r * sinf(phi)) + N * z);
+
+        const float NdotL = glm::dot(N, L);
+        if (NdotL <= 0.f) return result;
+
+        result.direction = L;
+        result.pdf       = NdotL / RT_PI;
+        result.weight    = diffuseColor * RT_PI;
+        result.valid     = true;
+        return result;
+    }
+
+    float Phong::pdfBsdf(const Vec3& in, const Vec3& out, const Vec3& normal) const {
+        (void)in;
+        const float NdotL = glm::dot(glm::normalize(normal), glm::normalize(out));
+        return (NdotL > 0.f) ? (NdotL / RT_PI) : 0.f;
+    }
+
+    RGB Phong::neeIntegrand(const Vec3& in, const Vec3& out, const Vec3& normal) const {
+        (void)in;
+        const float ndotl = glm::dot(normal, out);
+        if (ndotl <= 0.f) return Vec3{0.f, 0.f, 0.f};
+        return diffuseColor * ndotl;   // 只有漫反射项，与 pdfBsdf 配对
     }
 
     // ------------------------------- Conductor ------------------------------

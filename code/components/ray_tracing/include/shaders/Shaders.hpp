@@ -28,6 +28,9 @@ namespace RayTracing
         Lambertian(Material& mtl, vector<Texture>& textures);
         RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
         RGB albedo() const override { return diffuseColor; }   // 环境光漫反射项用
+        // 大作业 A1 · M4：路径追踪的漫反射弹射（余弦采样，权重 = albedo·π，沿用框架约定）
+        BsdfSample sampleDiffuse(const Vec3& in, const Vec3& normal, float u1, float u2) const override;
+        float pdfBsdf(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
     };
 
     // Phong 材质
@@ -42,6 +45,11 @@ namespace RayTracing
         Phong(Material& mtl, vector<Texture>& textures);
         RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
         RGB albedo() const override { return diffuseColor; }   // 环境光漫反射项用
+        // 大作业 A1 · M4：PT 模式下只把漫反射瓣交给 BSDF 采样，
+        // 高光项则由 NEE 全权负责（所以 neeIntegrand 要覆盖成纯漫反射，避免 MIS 权重不配对）。
+        BsdfSample sampleDiffuse(const Vec3& in, const Vec3& normal, float u1, float u2) const override;
+        float pdfBsdf(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
+        RGB neeIntegrand(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
     };
 
     // 导体（金属/镜子）：只做镜面反射

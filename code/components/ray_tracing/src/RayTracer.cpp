@@ -1,6 +1,7 @@
 // 基础光线追踪渲染器实现（实验三）
 #include "RayTracer.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -84,6 +85,13 @@ namespace RayTracing
         maxDepth = (int)scene.renderOption.depth;
         if (maxDepth < 0) maxDepth = 0;
         if (maxDepth > 16) maxDepth = 16;
+
+        // 大作业 A1 · M4：积分器（0 = Direct，1 = PathTracing）
+        integrator = (scene.renderOption.integrator == 1) ? 1 : 0;
+        getServer().logger.log(string("[RayTracing] 积分器: ")
+            + (integrator == 1
+                ? "PathTracing（NEE + MIS + 俄罗斯轮盘，面积光可命中，IBL 漫反射近似关闭）"
+                : "Direct（直接光采样 + 单次递归，M1–M3 的行为）"));
 
         RGBA* pixels = new RGBA[(size_t)renderWidth * renderHeight];
 
@@ -192,7 +200,12 @@ namespace RayTracing
                         ? camera.shoot(x, y, random.next(), random.next())
                         : camera.shoot(x, y);
                     threadStats.primaryRays++;
-                    color += trace(ray, 0, random, threadStats);
+                    // 大作业 A1 · M4：按积分器分派
+                    //   integrator == 0 -> trace()      （M1–M3 的行为，代码一字未动）
+                    //   integrator == 1 -> tracePath()  （NEE + MIS + 俄罗斯轮盘）
+                    color += (integrator == 1)
+                        ? tracePath(ray, 0, random, threadStats)
+                        : trace(ray, 0, random, threadStats);
                 }
                 color /= float(samples);
 
@@ -620,5 +633,328 @@ namespace RayTracing
             logger.log("[RayTracing] KD-Tree 遍历: 节点访问 " + formatNumber(stats.nodeVisits)
                      + " 次, 包围盒测试 " + formatNumber(stats.boxTests) + " 次");
         }
+
+        // 大作业 A1 · M4：路径追踪的计数
+        if (integrator == 1) {
+            logger.log("[RayTracing] 路径追踪: NEE 光源样本 " + formatNumber(stats.neeSamples)
+                     + " 次, BSDF 侧命中光源 " + formatNumber(stats.lightHits)
+                     + " 次, 用 MIS 权重 " + formatNumber(stats.misLightW) + " 次");
+            const size_t rrTotal = stats.rrTerminated + stats.rrSurvived;
+            if (rrTotal > 0) {
+                char rrBuf[64];
+                snprintf(rrBuf, sizeof(rrBuf), "%.1f",
+                         100.0 * double(stats.rrTerminated) / double(rrTotal));
+                logger.log("[RayTracing] 俄罗斯轮盘: 终止 " + formatNumber(stats.rrTerminated)
+                         + " 次 / 存活 " + formatNumber(stats.rrSurvived)
+                         + " 次（终止率 " + string(rrBuf) + "%）");
+            }
+            if (stats.primaryRays > 0) {
+                char lenBuf[64];
+                snprintf(lenBuf, sizeof(lenBuf), "%.2f",
+                         double(stats.rays) / double(stats.primaryRays));
+                logger.log("[RayTracing] 平均每条路径 " + string(lenBuf) + " 个顶点（含主光线）");
+            }
+        }
+    }
+
+    // ============================================================================
+    // 大作业 A1 · M4：路径追踪（NEE + MIS + 俄罗斯轮盘）
+    //
+    // 与 M1–M3 的 DIRECT 积分器的关系：
+    //   DIRECT: 每个交点"直接光采样一次 + 弹射一次"，Lambert 不弹射、玻璃分叉两条。
+    //   PT    : 每个交点"下一事件估计（NEE）+ 按 BSDF 采样弹射一次"，用 MIS 把两条
+    //           路径（光源采样 / BSDF 采样命中光源）的权重配对，吞吐量沿路径累乘，
+    //           深度由俄罗斯轮盘控制。
+    // 两种积分器共用同一套 Shader、同一个光源数据结构；DIRECT 的代码一行未改，
+    // 因此 M1/M2/M3 的图在 integrator==0 时可以逐像素复现。
+    // ============================================================================
+
+    RGB RayTracer::envRadiance(const Vec3& dir) const {
+        if (envMap.valid()) return envMap.sample(dir);
+        return scene.ambient.constant;
+    }
+
+    RayTracer::SceneHit RayTracer::closestHitAll(const Ray& ray, float tMin, float tMax, RenderStats& threadStats) {
+        SceneHit result;
+
+        HitRecord record = closestHit(ray, tMin, tMax, threadStats);
+        float bestT = record ? record->t : tMax;
+
+        // 面积光也参与求交：这样 BSDF 采样的光线才能真正"看见"灯
+        int bestLight = -1;
+        AreaLightHit bestHit{};
+        for (size_t i = 0; i < scene.areaLightBuffer.size(); i++) {
+            AreaLightHit hit = Intersection::xAreaLight(ray, scene.areaLightBuffer[i], tMin, bestT);
+            if (hit.hit && hit.t < bestT) {
+                bestT = hit.t;
+                bestLight = (int)i;
+                bestHit = hit;
+            }
+        }
+
+        if (bestLight >= 0) {
+            result.light      = true;
+            result.areaHit    = bestHit;
+            result.lightIndex = bestLight;
+            // 光源离得比物体近时，物体命中作废
+            return result;
+        }
+
+        if (record) {
+            result.object = true;
+            result.record = record;
+        }
+        return result;
+    }
+
+    // 单个顶点的下一事件估计（NEE）
+    //
+    // 面积光：随机挑一盏（概率 1/N），在矩形上均匀采样一点，
+    //   pdf_ω = r² / (A · cosθ_l · N)
+    //   再与 BSDF 侧的 pdf 做 balance heuristic：
+    //        w_light = pdf_ω / (pdf_ω + pdf_bsdf)
+    // 点/平行/聚光灯是"delta 光源"，BSDF 采样永远打不到它们，权重恒为 1。
+    Vec3 RayTracer::neeMIS(const Vec3& hitPoint, const Vec3& normal, const Vec3& in,
+                           const SharedShader& shader, Random& rnd, RenderStats& threadStats) {
+        Vec3 color{0.f, 0.f, 0.f};
+        const float offset = RT_EPSILON * 8.f;
+        const Vec3 shadowOrigin = hitPoint + normal * offset;
+
+        // ---- 1) 点光源（沿用实验三约定：不做到光源的距离衰减）----
+        for (const auto& light : scene.pointLightBuffer) {
+            const Vec3 delta = light.position - hitPoint;
+            const float distance = glm::length(delta);
+            if (distance <= RT_EPSILON) continue;
+            const Vec3 L = delta / distance;
+            if (glm::dot(normal, L) <= 0.f) continue;
+            threadStats.neeSamples++;
+            if (occluded(shadowOrigin, L, distance - offset, threadStats.pointShadowRays, threadStats)) continue;
+            color += shader->directLight(in, L, normal) * light.intensity;
+        }
+
+        // ---- 2) 面积光（MIS）----
+        const int lightNum = (int)scene.areaLightBuffer.size();
+        if (lightNum > 0) {
+            const int index = std::min(lightNum - 1, (int)(rnd.next() * (float)lightNum));
+            const AreaLight& light = scene.areaLightBuffer[index];
+            const Vec3 nCross = glm::cross(light.u, light.v);
+            const float areaSize = glm::length(nCross);
+            if (areaSize > 1e-8f) {
+                const Vec3 lightNormal = nCross / areaSize;
+                threadStats.neeSamples++;
+                // 面积上均匀采样一点（pdf_A = 1/A）
+                const Vec3 lightPoint = light.position + rnd.next() * light.u + rnd.next() * light.v;
+                const Vec3 delta = lightPoint - hitPoint;
+                const float distance = glm::length(delta);
+                if (distance > RT_EPSILON) {
+                    const Vec3 L = delta / distance;
+                    const float cosS = glm::dot(normal, L);
+                    const float cosL = -glm::dot(lightNormal, L);
+                    if (cosS > 0.f && cosL > 1e-6f) {
+                        if (!occluded(shadowOrigin, L, distance - offset,
+                                      threadStats.areaShadowRays, threadStats)) {
+                            // 面积 → 立体角的 pdf（含"随机挑一盏"的 1/N）
+                            const float pdfLight = (distance * distance) / (areaSize * cosL * (float)lightNum);
+                            const float pdfBsdf  = shader->pdfBsdf(in, L, normal);
+                            const float wLight   = misWeight(pdfLight, pdfBsdf);
+                            threadStats.misLightW++;
+
+                            // 只有"能被 BSDF 采样覆盖"的那部分才该乘 MIS 权重；
+                            // 剩下的（Phong/Plastic 的非归一化高光）只走 NEE，权重为 1。
+                            const RGB fCovered = shader->neeIntegrand(in, L, normal);
+                            const RGB fAll     = shader->directLight(in, L, normal);
+                            const RGB fExtra   = fAll - fCovered;
+
+                            const RGB weighted = fCovered * wLight + fExtra;
+                            // 单个样本的估计量：f·cos·Le / pdf_ω
+                            color += weighted * light.radiance * (1.f / pdfLight);
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- 3) 平行光 ----
+        for (const auto& light : scene.directionalLightBuffer) {
+            const float axisLength = glm::length(light.direction);
+            if (axisLength < 1e-6f) continue;
+            const Vec3 L = -light.direction / axisLength;
+            if (glm::dot(normal, L) <= 0.f) continue;
+            threadStats.neeSamples++;
+            if (occluded(shadowOrigin, L, RT_INFINITY, threadStats.dirShadowRays, threadStats)) continue;
+            color += shader->directLight(in, L, normal) * light.irradiance;
+        }
+
+        // ---- 4) 聚光灯 ----
+        for (const auto& light : scene.spotLightBuffer) {
+            const Vec3 delta = light.position - hitPoint;
+            const float distance = glm::length(delta);
+            if (distance <= RT_EPSILON) continue;
+            const Vec3 L = delta / distance;
+            if (glm::dot(normal, L) <= 0.f) continue;
+
+            const float axisLength = glm::length(light.direction);
+            if (axisLength < 1e-6f) continue;
+            const Vec3 axis = light.direction / axisLength;
+            const float cosAngle = NRenderer::clamp(glm::dot(-L, axis), 1.f, -1.f);
+            const float angle = acosf(cosAngle);
+            const float hotSpot = light.hotSpot;
+            const float fallout = light.fallout;
+            if (fallout <= hotSpot) {
+                if (angle > hotSpot) continue;
+            }
+            else if (angle >= fallout) continue;
+
+            float falloff = 1.f;
+            if (fallout > hotSpot && angle > hotSpot) {
+                const float t = (angle - hotSpot) / (fallout - hotSpot);
+                falloff = 1.f - t * t * (3.f - 2.f * t);
+            }
+
+            threadStats.neeSamples++;
+            if (occluded(shadowOrigin, L, distance - offset, threadStats.spotShadowRays, threadStats)) continue;
+            color += shader->directLight(in, L, normal) * light.intensity * falloff;
+        }
+
+        return color;
+    }
+
+    RGB RayTracer::tracePath(const Ray& startRay, int startDepth, Random& rnd, RenderStats& threadStats) {
+        RGB radiance{0.f, 0.f, 0.f};
+        RGB throughput{1.f, 1.f, 1.f};
+        Ray ray = startRay;
+
+        bool  prevSpecular = true;    // 主光线没有"上一顶点"，第一次命中的光源不做 MIS
+        bool  havePrev     = false;
+        float prevPdfBsdf  = 0.f;
+
+        // 硬上限：玻璃可能反复折射，用 RR 之外再加一个保险丝（避免死循环）
+        const int hardCap = maxDepth + 48;
+
+        for (int depth = startDepth; depth <= hardCap; depth++) {
+            threadStats.rays++;
+
+            SceneHit hit = closestHitAll(ray, RT_EPSILON, RT_INFINITY, threadStats);
+
+            // ---- 1) 命中面积光：路径结束，累加发光（BSDF 侧，MIS 权重）----
+            if (hit.light) {
+                threadStats.lightHits++;
+                const RGB emitted = scene.areaLightBuffer[hit.lightIndex].radiance;
+                float w = 1.f;
+                if (havePrev && !prevSpecular && prevPdfBsdf > 0.f) {
+                    const float cosL = -glm::dot(hit.areaHit.normal, ray.direction);
+                    const float lightNum = (float)std::max(1, (int)scene.areaLightBuffer.size());
+                    if (cosL > 1e-6f && hit.areaHit.area > 1e-8f) {
+                        const float r2 = hit.areaHit.t * hit.areaHit.t;
+                        const float pdfLight = r2 / (hit.areaHit.area * cosL * lightNum);
+                        w = misWeight(prevPdfBsdf, pdfLight);
+                    }
+                    else {
+                        w = 0.f;   // 掠射到退化情形：交给光源采样那条路径
+                    }
+                }
+                radiance += throughput * emitted * w;
+                break;
+            }
+
+            // ---- 2) 什么都没打到：环境光（IBL 由真实弹射提供，不用近似）----
+            if (!hit.object) {
+                radiance += throughput * envRadiance(ray.direction);
+                break;
+            }
+
+            // ---- 3) 命中物体 ----
+            const HitRecord& record = hit.record;
+            const Vec3 hitPoint = record->hitPoint;
+            if (glm::length(record->normal) < 1e-8f) break;
+            const Vec3 geomNormal = glm::normalize(record->normal);
+            const Vec3 in = -ray.direction;
+            Vec3 normal = geomNormal;
+            if (glm::dot(normal, in) < 0.f) normal = -normal;
+
+            const Handle material = record->material;
+            if (!material.valid() || material.index() >= shaderPrograms.size()) break;
+            const SharedShader& shader = shaderPrograms[material.index()];
+            if (!shader) break;
+
+            // 3.1 NEE：纯镜面/纯透射的 NEE 测度为零，跳过
+            if (!shader->isPureSpecular()) {
+                radiance += throughput * neeMIS(hitPoint, normal, in, shader, rnd, threadStats);
+            }
+
+            // 3.2 俄罗斯轮盘：depth >= 3 之后按吞吐量决定是否继续
+            if (depth >= 3) {
+                float q = std::max(throughput.x, std::max(throughput.y, throughput.z));
+                q = std::min(std::max(q, 0.05f), 0.95f);
+                if (rnd.next() > q) {
+                    threadStats.rrTerminated++;
+                    break;
+                }
+                threadStats.rrSurvived++;
+                throughput /= q;
+            }
+
+            havePrev = true;
+            prevSpecular = false;
+
+            // 3.3 采样下一个方向
+            if (shader->isGgx()) {
+                const BsdfSample bs = shader->sampleBsdf(in, normal, rnd.next(), rnd.next(), rnd.next());
+                if (!bs.valid) break;
+                threadStats.ggxBsdfRays++;
+                throughput *= bs.weight;
+                prevPdfBsdf = bs.pdf;
+                ray = Ray{hitPoint + normal * (RT_EPSILON * 8.f), bs.direction};
+            }
+            else if (shader->isMirror()) {
+                const Vec3 reflectDir = glm::normalize(glm::reflect(ray.direction, normal));
+                threadStats.reflectRays++;
+                throughput *= shader->mirrorColor();
+                prevSpecular = true;
+                ray = Ray{hitPoint + normal * (RT_EPSILON * 8.f), reflectDir};
+            }
+            else if (shader->isDielectric()) {
+                // 玻璃：反射与折射两支都追（与 DIRECT 模式一致，零方差）
+                float etaIor = shader->ior();
+                if (etaIor < 1.0001f) etaIor = 1.5f;
+                const bool inside = glm::dot(ray.direction, geomNormal) > 0.f;
+                const Vec3 n = inside ? -geomNormal : geomNormal;
+                const float etaI = inside ? etaIor : 1.f;
+                const float etaT = inside ? 1.f : etaIor;
+
+                const Vec3 reflectDir = glm::normalize(glm::reflect(ray.direction, n));
+                const float cosI = NRenderer::clamp(glm::dot(-ray.direction, n));
+                const float fresnel = fresnelSchlick(cosI, etaI, etaT);
+
+                // 反射支
+                threadStats.reflectRays++;
+                {
+                    const Ray reflectRay{hitPoint + n * (RT_EPSILON * 8.f), reflectDir};
+                    const RGB Li = tracePath(reflectRay, depth + 1, rnd, threadStats);
+                    radiance += throughput * Li * fresnel;
+                }
+                // 折射支
+                const float eta = etaI / etaT;
+                const float k = 1.f - eta * eta * (1.f - cosI * cosI);
+                if (k > 0.f) {
+                    const Vec3 refractDir = glm::normalize(eta * ray.direction + (eta * cosI - sqrtf(k)) * n);
+                    threadStats.refractRays++;
+                    const Ray refractRay{hitPoint - n * (RT_EPSILON * 8.f), refractDir};
+                    const RGB Li = tracePath(refractRay, depth + 1, rnd, threadStats);
+                    radiance += throughput * shader->transmittance() * Li * (1.f - fresnel);
+                }
+                break;
+            }
+            else {
+                // 漫反射家族（Lambert / Phong / Plastic）：余弦采样
+                const BsdfSample bs = shader->sampleDiffuse(in, normal, rnd.next(), rnd.next());
+                if (!bs.valid) break;
+                throughput *= bs.weight;
+                prevPdfBsdf = bs.pdf;
+                ray = Ray{hitPoint + normal * (RT_EPSILON * 8.f), bs.direction};
+            }
+        }
+
+        return radiance;
     }
 }

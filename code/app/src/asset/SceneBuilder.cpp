@@ -1,4 +1,4 @@
-﻿#include "asset/SceneBuilder.hpp"
+#include "asset/SceneBuilder.hpp"
 
 // 场景构建器实现文件
 // 负责将资产管理器中的数据构建成渲染场景
@@ -18,6 +18,7 @@ namespace NRenderer
         ro.saveImage = renderSettings.saveImage;            // 大作业 A1 · M1：结果保存选项
         ro.saveFileName = renderSettings.saveFileName;
         ro.saveDir = renderSettings.saveDir;
+        ro.integrator = renderSettings.integrator;          // 大作业 A1 · M4：积分器（0=Direct 1=PathTracing）
         this->scene->renderOption = ro;
     }
 

@@ -18,6 +18,13 @@ namespace RayTracing
 
     constexpr float RT_PI = 3.1415926535898f;
 
+    // 以 n 为轴建立正交基（大作业 A1 · M4：漫反射采样要用）
+    inline void buildOnb(const Vec3& n, Vec3& t, Vec3& b) {
+        const Vec3 helper = (fabsf(n.y) < 0.999f) ? Vec3{0.f, 1.f, 0.f} : Vec3{1.f, 0.f, 0.f};
+        t = glm::normalize(glm::cross(helper, n));
+        b = glm::cross(n, t);
+    }
+
     // BRDF 重要性采样的结果（大作业 A1 · M3）
     // direction: 采样得到的出射方向（世界坐标，已归一化）
     // weight   : f_r · cosθ / pdf，直接乘到递归追踪的返回值上
@@ -65,6 +72,31 @@ namespace RayTracing
                                       float u1, float u2, float u3) const {
             (void)in; (void)normal; (void)u1; (void)u2; (void)u3;
             return BsdfSample{};
+        }
+
+        // ---- 大作业 A1 · M4：路径追踪需要的漫反射采样与 pdf ----
+        //
+        // 约定说明（重要）：框架既有的 Lambert/Phong 响应是 albedo·cosθ，**省略了 1/π**。
+        // 为了让 PT 模式与 DIRECT 模式（M1–M3 的图）亮度一致，这里沿用同一套约定：
+        // f_r = albedo，按余弦采样时权重 = f·cos/pdf = albedo·π。
+        // 代价是"非物理"，但它与框架既有材质一一对应，不会让两套积分器互相矛盾。
+        virtual BsdfSample sampleDiffuse(const Vec3& in, const Vec3& normal,
+                                         float u1, float u2) const {
+            (void)in; (void)normal; (void)u1; (void)u2;
+            return BsdfSample{};
+        }
+
+        // 采到方向 out 的 pdf（立体角测度），MIS 的 balance heuristic 要用它
+        virtual float pdfBsdf(const Vec3& in, const Vec3& out, const Vec3& normal) const {
+            (void)in; (void)out; (void)normal;
+            return 0.f;
+        }
+
+        // PT 模式下 NEE 的被积函数：f_r·cosθ
+        // 默认直接用 directLight()；但 Phong/Plastic 的高光只走 NEE、不走 BSDF 采样，
+        // 与 pdfBsdf 不配对，所以它们要覆盖成"只有漫反射项"。
+        virtual RGB neeIntegrand(const Vec3& in, const Vec3& out, const Vec3& normal) const {
+            return directLight(in, out, normal);
         }
 
         // 是否为理想镜面（导体材质）：需要递归追踪反射光线

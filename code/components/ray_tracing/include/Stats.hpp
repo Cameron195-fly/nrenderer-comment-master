@@ -40,6 +40,13 @@ namespace RayTracing
         // 大作业 A1 · M3：GGX 蒙特卡洛估计器
         size_t ggxBsdfRays  = 0;   // GGX 表面按 BRDF 采样出的递归光线
 
+        // 大作业 A1 · M4：路径追踪（NEE + MIS + 俄罗斯轮盘）
+        size_t neeSamples   = 0;   // NEE 采样的光源样本数（含被遮挡的）
+        size_t lightHits    = 0;   // BSDF 采样的光线命中面积光的次数（MIS 的 BSDF 侧）
+        size_t misLightW    = 0;   // 用 MIS 权重（而非权重 1）累加的光源样本数
+        size_t rrTerminated = 0;   // 俄罗斯轮盘终止的路径数
+        size_t rrSurvived   = 0;   // 俄罗斯轮盘存活并做了 1/q 补偿的次数
+
         void reset() {
             *this = RenderStats{};
         }
@@ -61,6 +68,11 @@ namespace RayTracing
             envMissRays     += o.envMissRays;
             envDiffuse      += o.envDiffuse;
             ggxBsdfRays     += o.ggxBsdfRays;
+            neeSamples      += o.neeSamples;
+            lightHits       += o.lightHits;
+            misLightW       += o.misLightW;
+            rrTerminated    += o.rrTerminated;
+            rrSurvived      += o.rrSurvived;
         }
     };
 }
