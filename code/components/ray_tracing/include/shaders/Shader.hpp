@@ -59,8 +59,11 @@ namespace RayTracing
         virtual bool isGgx() const { return false; }
 
         // 按 BRDF 重要性采样一个出射方向（只有 GGX 实现）
-        virtual BsdfSample sampleBsdf(const Vec3& in, const Vec3& normal, float u1, float u2) const {
-            (void)in; (void)normal; (void)u1; (void)u2;
+        // u1/u2/u3 必须是三个独立的均匀随机数：u1 用来在两瓣之间做选择
+        // （漫反射余弦采样 / 镜面 NDF 采样），u2/u3 用于该瓣的方向采样。
+        virtual BsdfSample sampleBsdf(const Vec3& in, const Vec3& normal,
+                                      float u1, float u2, float u3) const {
+            (void)in; (void)normal; (void)u1; (void)u2; (void)u3;
             return BsdfSample{};
         }
 

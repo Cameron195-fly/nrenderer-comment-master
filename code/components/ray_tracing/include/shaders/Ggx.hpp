@@ -99,7 +99,10 @@ namespace RayTracing
         bool isGgx() const override { return true; }
 
         // 按 BRDF 重要性采样一个出射方向，返回 f·cos/pdf
-        BsdfSample sampleBsdf(const Vec3& in, const Vec3& normal, float u1, float u2) const override;
+        // 采用"两瓣混合采样"：按两瓣的相对能量在高光 NDF 采样与漫反射余弦采样之间选择，
+        // pdf 取两瓣的加权和，因此估计量仍然无偏，但绝缘体（漫反射为主）的方差大幅下降。
+        BsdfSample sampleBsdf(const Vec3& in, const Vec3& normal,
+                              float u1, float u2, float u3) const override;
 
         // 供测试/报告使用
         inline float getRoughness() const { return roughness; }

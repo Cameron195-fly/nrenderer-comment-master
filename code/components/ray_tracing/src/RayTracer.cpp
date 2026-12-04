@@ -259,7 +259,7 @@ namespace RayTracing
         //    (2) 间接光：按 BRDF 重要性采样一个方向，乘以 f·cos/pdf 后递归。
         if (shader->isGgx()) {
             if (depth < maxDepth) {
-                const BsdfSample bs = shader->sampleBsdf(in, normal, rnd.next(), rnd.next());
+                const BsdfSample bs = shader->sampleBsdf(in, normal, rnd.next(), rnd.next(), rnd.next());
                 if (bs.valid) {
                     threadStats.ggxBsdfRays++;
                     const Ray nextRay{hitPoint + normal * (RT_EPSILON * 8.f), bs.direction};
