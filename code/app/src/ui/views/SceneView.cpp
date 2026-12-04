@@ -87,6 +87,12 @@ namespace NRenderer
             rs.integrator = integratorIndex;
         }
         if (rs.integrator == 1) {
+            // M4 的三个技术开关：关掉任一项就能出"消融对照图"
+            ImGui::Checkbox("NEE##PtNee", &rs.ptNee);
+            ImGui::SameLine();
+            ImGui::Checkbox("MIS##PtMis", &rs.ptMis);
+            ImGui::SameLine();
+            ImGui::Checkbox("Russian roulette##PtRr", &rs.ptRr);
             ImGui::TextUnformatted("  pathtrace: area lights become hit-able, IBL diffuse term is off");
         }
 

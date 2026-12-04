@@ -86,12 +86,20 @@ namespace RayTracing
         if (maxDepth < 0) maxDepth = 0;
         if (maxDepth > 16) maxDepth = 16;
 
-        // 大作业 A1 · M4：积分器（0 = Direct，1 = PathTracing）
+        // 大作业 A1 · M4：积分器（0 = Direct，1 = PathTracing）与三个技术开关
         integrator = (scene.renderOption.integrator == 1) ? 1 : 0;
+        ptNee = scene.renderOption.ptNee;
+        ptMis = scene.renderOption.ptMis;
+        ptRr  = scene.renderOption.ptRr;
         getServer().logger.log(string("[RayTracing] 积分器: ")
             + (integrator == 1
                 ? "PathTracing（NEE + MIS + 俄罗斯轮盘，面积光可命中，IBL 漫反射近似关闭）"
                 : "Direct（直接光采样 + 单次递归，M1–M3 的行为）"));
+        if (integrator == 1) {
+            getServer().logger.log(string("[RayTracing] 开关: NEE=") + (ptNee ? "on" : "OFF")
+                + ", MIS=" + (ptMis ? "on" : "OFF")
+                + ", RussianRoulette=" + (ptRr ? "on" : "OFF"));
+        }
 
         RGBA* pixels = new RGBA[(size_t)renderWidth * renderHeight];
 
@@ -717,6 +725,8 @@ namespace RayTracing
     Vec3 RayTracer::neeMIS(const Vec3& hitPoint, const Vec3& normal, const Vec3& in,
                            const SharedShader& shader, Random& rnd, RenderStats& threadStats) {
         Vec3 color{0.f, 0.f, 0.f};
+        // ptNee == false：完全不做下一事件估计，靠 BSDF 采样撞上光源（消融实验用）
+        if (!ptNee) return color;
         const float offset = RT_EPSILON * 8.f;
         const Vec3 shadowOrigin = hitPoint + normal * offset;
 
@@ -755,7 +765,8 @@ namespace RayTracing
                                       threadStats.areaShadowRays, threadStats)) {
                             // 面积 → 立体角的 pdf（含"随机挑一盏"的 1/N）
                             const float pdfLight = (distance * distance) / (areaSize * cosL * (float)lightNum);
-                            const float pdfBsdf  = shader->pdfBsdf(in, L, normal);
+                            // ptMis 关闭时 pdfBsdf 置 0，于是 wLight 恒为 1（NEE 全权负责）
+                            const float pdfBsdf  = ptMis ? shader->pdfBsdf(in, L, normal) : 0.f;
                             const float wLight   = misWeight(pdfLight, pdfBsdf);
                             threadStats.misLightW++;
 
@@ -841,7 +852,15 @@ namespace RayTracing
                 threadStats.lightHits++;
                 const RGB emitted = scene.areaLightBuffer[hit.lightIndex].radiance;
                 float w = 1.f;
-                if (havePrev && !prevSpecular && prevPdfBsdf > 0.f) {
+                if (!ptNee) {
+                    // 没有 NEE：BSDF 侧全权负责，权重 1
+                    w = 1.f;
+                }
+                else if (!ptMis) {
+                    // 关了 MIS 就只能"二选一"：NEE 已经算过直接光，这里必须丢弃
+                    w = prevSpecular ? 1.f : 0.f;
+                }
+                else if (havePrev && !prevSpecular && prevPdfBsdf > 0.f) {
                     const float cosL = -glm::dot(hit.areaHit.normal, ray.direction);
                     const float lightNum = (float)std::max(1, (int)scene.areaLightBuffer.size());
                     if (cosL > 1e-6f && hit.areaHit.area > 1e-8f) {
@@ -882,8 +901,8 @@ namespace RayTracing
                 radiance += throughput * neeMIS(hitPoint, normal, in, shader, rnd, threadStats);
             }
 
-            // 3.2 俄罗斯轮盘：depth >= 3 之后按吞吐量决定是否继续
-            if (depth >= 3) {
+            // 3.2 俄罗斯轮盘：depth >= 3 之后按吞吐量决定是否继续（可用开关关掉做对照）
+            if (ptRr && depth >= 3) {
                 float q = std::max(throughput.x, std::max(throughput.y, throughput.z));
                 q = std::min(std::max(q, 0.05f), 0.95f);
                 if (rnd.next() > q) {

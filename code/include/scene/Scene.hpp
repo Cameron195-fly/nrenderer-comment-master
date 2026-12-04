@@ -27,6 +27,10 @@ namespace NRenderer
         //   0 = DIRECT     直接光采样 + 单次递归（M1–M3 的行为，默认，保证既有证据可复现）
         //   1 = PATHTRACE  路径追踪：NEE + MIS + 俄罗斯轮盘 + 可命中光源
         int integrator = 0;
+        // 大作业 A1 · M4：路径追踪的三个技术开关（用来出"关掉某一项"的对照图）
+        bool ptNee = true;              // false = 不做 NEE，只靠 BSDF 采样撞上光源
+        bool ptMis = true;              // false = 不做 MIS，光源采样权重恒为 1、BSDF 命中光源不计
+        bool ptRr  = true;              // false = 不做俄罗斯轮盘，回到深度硬截断
         RenderOption()
             : width             (500)
             , height            (500)

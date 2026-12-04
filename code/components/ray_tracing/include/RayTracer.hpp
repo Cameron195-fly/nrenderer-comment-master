@@ -60,6 +60,13 @@ namespace RayTracing
         //   0 = DIRECT     直接光采样 + 单次递归（M1–M3 的行为，默认）
         //   1 = PATHTRACE  NEE + MIS + 俄罗斯轮盘 + 可命中光源
         int integrator = 0;
+        // M4 的三个技术开关：关掉任一项即可出"消融对照图"
+        //   ptNee = false -> 不做 NEE，只靠 BSDF 采样撞上光源（仍然无偏，但噪声大）
+        //   ptMis = false -> 不做 MIS，光源采样权重恒为 1，BSDF 命中光源的那一侧被丢弃
+        //   ptRr  = false -> 不做俄罗斯轮盘，回到"深度硬截断"
+        bool ptNee = true;
+        bool ptMis = true;
+        bool ptRr  = true;
 
         unsigned int renderWidth = 0;       // 本次渲染的宽度
         unsigned int renderHeight = 0;      // 本次渲染的高度

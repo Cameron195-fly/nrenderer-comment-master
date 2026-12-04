@@ -19,6 +19,9 @@ namespace NRenderer
         ro.saveFileName = renderSettings.saveFileName;
         ro.saveDir = renderSettings.saveDir;
         ro.integrator = renderSettings.integrator;          // 大作业 A1 · M4：积分器（0=Direct 1=PathTracing）
+        ro.ptNee = renderSettings.ptNee;                    // 大作业 A1 · M4：三个技术开关
+        ro.ptMis = renderSettings.ptMis;
+        ro.ptRr  = renderSettings.ptRr;
         this->scene->renderOption = ro;
     }
 
