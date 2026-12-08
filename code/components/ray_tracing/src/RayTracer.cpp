@@ -435,7 +435,7 @@ namespace RayTracing
             if (glm::dot(normal, L) <= 0.f) continue;
             if (occluded(shadowOrigin, L, distance - offset,
                          threadStats.pointShadowRays, threadStats)) continue;
-            color += shader->neeIntegrand(in, L, normal) * light.intensity;
+            color += shader->directLight(in, L, normal) * light.intensity;
         }
 
         // ---- 2) 面积光：蒙特卡洛采样，产生软阴影（M1 的核心）----
@@ -452,7 +452,7 @@ namespace RayTracing
             if (glm::dot(normal, L) <= 0.f) continue;
             if (occluded(shadowOrigin, L, RT_INFINITY,
                          threadStats.dirShadowRays, threadStats)) continue;
-            color += shader->neeIntegrand(in, L, normal) * light.irradiance;
+            color += shader->directLight(in, L, normal) * light.irradiance;
         }
 
         // ---- 4) 聚光灯：点光源 + 锥形衰减（hotSpot 内全亮，向外平滑过渡到 fallout）----
@@ -485,7 +485,7 @@ namespace RayTracing
 
             if (occluded(shadowOrigin, L, distance - offset,
                          threadStats.spotShadowRays, threadStats)) continue;
-            color += shader->neeIntegrand(in, L, normal) * light.intensity * falloff;
+            color += shader->directLight(in, L, normal) * light.intensity * falloff;
         }
 
         return color;
@@ -838,8 +838,12 @@ namespace RayTracing
         bool  havePrev     = false;
         float prevPdfBsdf  = 0.f;
 
-        // 硬上限：玻璃可能反复折射，用 RR 之外再加一个保险丝（避免死循环）
-        const int hardCap = maxDepth + 48;
+        // 硬上限：
+        //   - RR 打开时，maxDepth 之外再加 48 的保险丝（玻璃可能反复折射，防死循环）；
+        //   - RR 关闭时必须退化成"深度硬截断 = maxDepth"，否则闭合盒子里路径会一直弹到
+        //     maxDepth+48 个顶点（白墙 albedo 0.73，56 次弹射后仍有 1e-8 的能量，
+        //     却要付 56 次求交的代价），消融图会慢上十几倍，失去"关掉 RR 只是慢一点"的意义。
+        const int hardCap = ptRr ? (maxDepth + 48) : maxDepth;
 
         for (int depth = startDepth; depth <= hardCap; depth++) {
             threadStats.rays++;
@@ -859,16 +863,22 @@ namespace RayTracing
                     // 关了 MIS 就只能"二选一"：NEE 已经算过直接光，这里必须丢弃
                     w = prevSpecular ? 1.f : 0.f;
                 }
-                else if (havePrev && !prevSpecular && prevPdfBsdf > 0.f) {
-                    const float cosL = -glm::dot(hit.areaHit.normal, ray.direction);
-                    const float lightNum = (float)std::max(1, (int)scene.areaLightBuffer.size());
-                    if (cosL > 1e-6f && hit.areaHit.area > 1e-8f) {
-                        const float r2 = hit.areaHit.t * hit.areaHit.t;
-                        const float pdfLight = r2 / (hit.areaHit.area * cosL * lightNum);
-                        w = misWeight(prevPdfBsdf, pdfLight);
+                else if (havePrev && !prevSpecular) {
+                    // 漫反射/GGX 顶点之后的命中：与 NEE 做 MIS 配对
+                    if (prevPdfBsdf > 0.f) {
+                        const float cosL = -glm::dot(hit.areaHit.normal, ray.direction);
+                        const float lightNum = (float)std::max(1, (int)scene.areaLightBuffer.size());
+                        if (cosL > 1e-6f && hit.areaHit.area > 1e-8f) {
+                            const float r2 = hit.areaHit.t * hit.areaHit.t;
+                            const float pdfLight = r2 / (hit.areaHit.area * cosL * lightNum);
+                            w = misWeight(prevPdfBsdf, pdfLight);
+                        }
+                        else {
+                            w = 0.f;   // 掠射到退化情形：交给光源采样那条路径
+                        }
                     }
                     else {
-                        w = 0.f;   // 掠射到退化情形：交给光源采样那条路径
+                        w = 0.f;       // BSDF 侧没有有效 pdf，说明这一份由 NEE 负责
                     }
                 }
                 radiance += throughput * emitted * w;
@@ -877,6 +887,7 @@ namespace RayTracing
 
             // ---- 2) 什么都没打到：环境光（IBL 由真实弹射提供，不用近似）----
             if (!hit.object) {
+                if (envMap.valid()) threadStats.envMissRays++;
                 radiance += throughput * envRadiance(ray.direction);
                 break;
             }

@@ -1,0 +1,46 @@
+# 路径追踪的“能量自检”场景（大作业 A1 · M4）
+#
+# 用途：5 秒钟就能验证 PT 积分器是否能量守恒，不用等主图渲几分钟。
+#
+# 构型：一块正对相机的 Lambert 大平面（albedo 0.73）+ 纯白环境贴图（线性 1.0）+ 没有光源。
+#
+# 理论答案（闭式解，与采样无关）：
+#   平面看到的是均匀辐射亮度 L=1 的半球，所以出射亮度 = albedo × L = 0.73。
+#   - PathTracing：每次哈希采样都返回 f·cos/pdf = albedo = 0.73（只剩一次弹射就打到环境），
+#                  所以整张图**每个像素都精确等于 0.73**，方差为 0；
+#   - Direct：直接光为 0，加上 IBL 漫反射项 albedo·(E/π) = 0.73·1.0 = 0.73，同样精确。
+#   框架导出前做 gamma = sqrt()，所以图里的读数应当是 sqrt(0.73) × 255 = **218**。
+#
+# 判据：
+#   ✅ 整张图均匀 218（允许 217~219 的舍入差）            -> 能量守恒，PT 正确
+#   ❌ 整张图 255（或大面积 255）                          -> 漫反射权重被乘了 π（旧 bug）
+#   ❌ 明显低于 218（比如 130）                             -> 少算了一次环境光/漏了单次弹射
+#
+# 相机：点 UI 的 "Cornell Box Camera Preset"，然后**把 Fov 改成 40、Position/LookAt 保持不变**即可
+#       （平面正对相机，随便什么小分辨率都行，建议 512x512 / 256 spp）。
+
+Begin Material
+
+Material White
+Prop diffuseColor RGB 0.73 0.73 0.73
+
+End
+
+Begin Model
+Model Wall
+
+# 正对相机的一块大平面（法线朝 -z，与 Cornell 盒子的 BackWall 同写法），
+# 放在 z=2，尺寸 20x20，保证整个视锥都被它填满。
+Plane FrontPlane White
+N 0 0 -1
+P -10 -10 2
+U 20 0 0
+V 0 20 0
+
+End
+
+# 纯白环境贴图（线性值 1.0）—— 这就是“均匀辐射亮度 L=1 的半球”
+Begin Ambient
+Type EnvironmentMap
+MapTexture textures\white_env.png
+End
