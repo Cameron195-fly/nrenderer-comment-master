@@ -97,9 +97,11 @@ namespace RayTracing
             return 0.f;
         }
 
-        // PT 模式下 NEE 的被积函数：f_r·cosθ
-        // 默认直接用 directLight()；但 Phong/Plastic 的高光只走 NEE、不走 BSDF 采样，
-        // 与 pdfBsdf 不配对，所以它们要覆盖成"只有漫反射项"。
+        // PT 模式下 NEE 的被积函数：f_r·cosθ（**物理**形式，必须与 pdfBsdf 配对）
+        // 默认实现走 directLight()，这对 GGX 是对的（GGX 的 f 本来就是物理的）；
+        // Lambert/Phong 必须覆盖成 (albedo/π)·cosθ —— 它们的 directLight() 是框架
+        // "省略 1/π"的非物理响应，只允许 DIRECT 积分器使用。
+        // 代价：PT 模式下 Phong/Plastic 的高光被忽略（它们的高光不是归一化 BRDF）。
         virtual RGB neeIntegrand(const Vec3& in, const Vec3& out, const Vec3& normal) const {
             return directLight(in, out, normal);
         }

@@ -435,7 +435,7 @@ namespace RayTracing
             if (glm::dot(normal, L) <= 0.f) continue;
             if (occluded(shadowOrigin, L, distance - offset,
                          threadStats.pointShadowRays, threadStats)) continue;
-            color += shader->directLight(in, L, normal) * light.intensity;
+            color += shader->neeIntegrand(in, L, normal) * light.intensity;
         }
 
         // ---- 2) 面积光：蒙特卡洛采样，产生软阴影（M1 的核心）----
@@ -452,7 +452,7 @@ namespace RayTracing
             if (glm::dot(normal, L) <= 0.f) continue;
             if (occluded(shadowOrigin, L, RT_INFINITY,
                          threadStats.dirShadowRays, threadStats)) continue;
-            color += shader->directLight(in, L, normal) * light.irradiance;
+            color += shader->neeIntegrand(in, L, normal) * light.irradiance;
         }
 
         // ---- 4) 聚光灯：点光源 + 锥形衰减（hotSpot 内全亮，向外平滑过渡到 fallout）----
@@ -485,7 +485,7 @@ namespace RayTracing
 
             if (occluded(shadowOrigin, L, distance - offset,
                          threadStats.spotShadowRays, threadStats)) continue;
-            color += shader->directLight(in, L, normal) * light.intensity * falloff;
+            color += shader->neeIntegrand(in, L, normal) * light.intensity * falloff;
         }
 
         return color;
@@ -739,7 +739,7 @@ namespace RayTracing
             if (glm::dot(normal, L) <= 0.f) continue;
             threadStats.neeSamples++;
             if (occluded(shadowOrigin, L, distance - offset, threadStats.pointShadowRays, threadStats)) continue;
-            color += shader->directLight(in, L, normal) * light.intensity;
+            color += shader->neeIntegrand(in, L, normal) * light.intensity;
         }
 
         // ---- 2) 面积光（MIS）----
@@ -770,15 +770,14 @@ namespace RayTracing
                             const float wLight   = misWeight(pdfLight, pdfBsdf);
                             threadStats.misLightW++;
 
-                            // 只有"能被 BSDF 采样覆盖"的那部分才该乘 MIS 权重；
-                            // 剩下的（Phong/Plastic 的非归一化高光）只走 NEE，权重为 1。
+                            // 被积函数一律用 neeIntegrand()：它与 pdfBsdf() 配对，
+                            // 也就是"能被 BSDF 采样覆盖"的那部分。
+                            // 注意：这里绝不能写成 directLight() —— 那个是 DIRECT 积分器用的
+                            // 非物理响应（albedo·cosθ），在 PT 里用会让亮度系统性偏亮 π 倍。
                             const RGB fCovered = shader->neeIntegrand(in, L, normal);
-                            const RGB fAll     = shader->directLight(in, L, normal);
-                            const RGB fExtra   = fAll - fCovered;
 
-                            const RGB weighted = fCovered * wLight + fExtra;
                             // 单个样本的估计量：f·cos·Le / pdf_ω
-                            color += weighted * light.radiance * (1.f / pdfLight);
+                            color += fCovered * wLight * light.radiance * (1.f / pdfLight);
                         }
                     }
                 }
@@ -793,7 +792,7 @@ namespace RayTracing
             if (glm::dot(normal, L) <= 0.f) continue;
             threadStats.neeSamples++;
             if (occluded(shadowOrigin, L, RT_INFINITY, threadStats.dirShadowRays, threadStats)) continue;
-            color += shader->directLight(in, L, normal) * light.irradiance;
+            color += shader->neeIntegrand(in, L, normal) * light.irradiance;
         }
 
         // ---- 4) 聚光灯 ----
@@ -824,7 +823,7 @@ namespace RayTracing
 
             threadStats.neeSamples++;
             if (occluded(shadowOrigin, L, distance - offset, threadStats.spotShadowRays, threadStats)) continue;
-            color += shader->directLight(in, L, normal) * light.intensity * falloff;
+            color += shader->neeIntegrand(in, L, normal) * light.intensity * falloff;
         }
 
         return color;

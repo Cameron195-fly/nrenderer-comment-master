@@ -48,7 +48,7 @@ namespace RayTracing
         RGB directLight(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
         RGB albedo() const override { return diffuseColor; }   // 环境光漫反射项用
         // 大作业 A1 · M4：PT 模式下只把漫反射瓣交给 BSDF 采样，
-        // 高光项则由 NEE 全权负责（所以 neeIntegrand 要覆盖成纯漫反射，避免 MIS 权重不配对）。
+        // PT 模式下高光被忽略（Phong 的高光不是归一化 BRDF，没有可用的采样密度）。
         BsdfSample sampleDiffuse(const Vec3& in, const Vec3& normal, float u1, float u2) const override;
         float pdfBsdf(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
         RGB neeIntegrand(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
