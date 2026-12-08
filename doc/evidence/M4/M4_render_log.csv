@@ -1,0 +1,9 @@
+file,scene,renderer,integrator,switches,width,height,spp,depth,aspect,seconds,notes
+M4_00_energy_test.png,ray_tracing_pt_furnace.scn,RayTracingKDTree,pathtrace,NEE+MIS+RR,512,512,256,8,1.000000,,闭式解能量自检：整张图每个像素恒为 218（sqrt(0.73)x255），标准差 0
+M4_01_pt_cornell.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,NEE+MIS+RR,1920,1080,1024,8,1.777778,268.980,主图 PT：均值92.3 颜色溢出+镜面球里可见灯 平均路径3.88顶点 RR终止61.1%
+M4_02_direct_cornell.png,ray_tracing_pt_cornell_direct.scn,RayTracingKDTree,direct,-,1920,1080,1024,8,1.777778,113.421,对照 DIRECT：均值70.4（无GI故更暗）无颜色溢出 镜中无灯 纯黑像素6.3%
+M4_03_nee_off.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,NEE-off,1920,1080,256,8,1.777778,34.939,消融 关NEE：噪声29.3级(开NEE为4.2级) 约7倍脏 耗时反而最短(无阴影光线)
+M4_04_mis_off.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,MIS-off,1920,1080,256,8,1.777778,53.298,消融 关MIS：与开MIS几乎逐像素一致(模糊后相关0.99994) 证明MIS不引入偏差
+M4_05_rr_off.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,RR-off,1920,1080,256,8,1.777778,84.475,消融 关RR：图像与开RR一致(相关0.99989) 平均路径5.76顶点 耗时+58%
+M4_06_mine_256.png,ray_tracing_pt_simple.scn,RayTracingKDTree,pathtrace,NEE+MIS+RR,1920,1080,256,8,1.777778,53.525,同门对比 我方：均值94.7 噪声1.24级
+M4_07_simplept_256.png,ray_tracing_pt_simple.scn,SimplePathTracer,-,-,1920,1080,256,8,1.777778,102.161,同门对比 框架自带暴力PT：噪声32.4级 约我方26倍（半球均匀采样且无NEE）
