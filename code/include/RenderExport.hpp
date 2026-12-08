@@ -28,13 +28,14 @@
 #include "geometry/vec.hpp"
 #include "server/Server.hpp"
 
-namespace RayTracing
+// 大作业 A1 · M1/M4：把渲染结果写盘（PNG/BMP）。
+// M4 从 components/ray_tracing/include/ 移到 code/include/，这样框架自带的
+// SimplePathTracer 组件也能复用同一套导出代码（M4 的同门对比图要用）。
+namespace Export
 {
     using namespace NRenderer;
     using namespace std;
 
-    namespace Export
-    {
         // ---------------------------------------------------------------- 基础工具
         inline unsigned char toByte(float v) {
             if (!(v > 0.f)) return 0;          // NaN 也走这里
@@ -329,6 +330,5 @@ namespace RayTracing
             }
         }
     }
-}
 
 #endif
