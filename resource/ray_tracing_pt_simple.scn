@@ -80,7 +80,7 @@ End
 
 Begin Light
 Area TopLight
-IRV 14.77 14.77 14.77
+IRV 29.531 29.531 29.531
 P -0.25 1.42 2.10
 U 0.5 0 0
 V 0 0 0.5
