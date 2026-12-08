@@ -76,10 +76,15 @@ namespace RayTracing
 
         // ---- 大作业 A1 · M4：路径追踪需要的漫反射采样与 pdf ----
         //
-        // 约定说明（重要）：框架既有的 Lambert/Phong 响应是 albedo·cosθ，**省略了 1/π**。
-        // 为了让 PT 模式与 DIRECT 模式（M1–M3 的图）亮度一致，这里沿用同一套约定：
-        // f_r = albedo，按余弦采样时权重 = f·cos/pdf = albedo·π。
-        // 代价是"非物理"，但它与框架既有材质一一对应，不会让两套积分器互相矛盾。
+        // 约定说明（重要，踩过坑）：框架既有的 Lambert/Phong 响应是 albedo·cosθ，
+        // **省略了 1/π**。这个约定在 DIRECT 里无害（漫反射根本不弹射），但直接搬进
+        // 路径追踪会出事：每次漫反射弹射的权重是 albedo·π ≈ 2.29，弹 7 次就是 87 倍，
+        // 实测整张图 99.9% 像素饱和、俄罗斯轮盘终止率只剩 5.4%。
+        //
+        // 所以 PT 模式一律用**物理** BRDF：
+        //     f_r = albedo/π，pdf = cosθ/π  =>  weight = f·cos/pdf = albedo ≤ 1（能量守恒）
+        // DIRECT 模式仍然用 directLight() 那套非物理响应（保证 M1–M3 的图逐像素可复现）。
+        // 两者的亮度差异由**场景侧**弥补：PT 用的场景把光源 IRV 乘 π。
         virtual BsdfSample sampleDiffuse(const Vec3& in, const Vec3& normal,
                                          float u1, float u2) const {
             (void)in; (void)normal; (void)u1; (void)u2;

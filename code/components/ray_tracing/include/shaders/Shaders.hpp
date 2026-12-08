@@ -31,6 +31,8 @@ namespace RayTracing
         // 大作业 A1 · M4：路径追踪的漫反射弹射（余弦采样，权重 = albedo·π，沿用框架约定）
         BsdfSample sampleDiffuse(const Vec3& in, const Vec3& normal, float u1, float u2) const override;
         float pdfBsdf(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
+        // PT 模式用物理的 (albedo/π)·cosθ，而不是 directLight() 的非物理 albedo·cosθ
+        RGB neeIntegrand(const Vec3& in, const Vec3& out, const Vec3& normal) const override;
     };
 
     // Phong 材质

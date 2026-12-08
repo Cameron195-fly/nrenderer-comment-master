@@ -9,6 +9,10 @@
 # 注意：SimplePathTracer 在深度耗尽时返回 scene.ambient.constant（默认黑色），
 # 所以 Depth 要设得足够大（建议 8），否则它会比真实值偏暗。
 #
+# 光源约定：SimplePathTracer 的 Lambertian 用的是物理 BRDF（albedo/π，半球均匀采样），
+# 本组件的 PathTracing 也是物理的，所以两者用同一个 IRV 才能公平比较 —— 这里取
+# 9.4π ≈ 29.531（把框架 DIRECT 那套"省略 1/π"的标定换算到物理单位）。
+#
 # 相机：Cornell Box Camera Preset；Aspect 1.777778（1920x1080）。
 
 Begin Material
@@ -76,7 +80,7 @@ End
 
 Begin Light
 Area TopLight
-IRV 9.4 9.4 9.4
+IRV 29.531 29.531 29.531
 P -0.25 1.42 2.10
 U 0.5 0 0
 V 0 0 0.5

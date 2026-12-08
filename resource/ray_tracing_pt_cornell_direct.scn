@@ -1,0 +1,103 @@
+# DIRECT 对照场景（大作业 A1 · M4）
+#
+# 与 ray_tracing_pt_cornell.scn 几何、材质、光源位置完全一致，**只差 IRV**：
+#   ray_tracing_pt_cornell.scn         IRV = 9.4π ≈ 29.531  -> 给 PathTracing 用（物理 BRDF）
+#   本文件                             IRV = 9.4            -> 给 Direct 用（Lambert 响应省略 1/π）
+# 这样两张图的曝光才一致，对比图里剩下的才是真正的算法差异：
+#   1) 颜色溢出：PT 有（红/绿墙的漫反射弹射），Direct 没有（Lambert 不弹射）；
+#   2) 镜面球里能否看到灯：Direct 的光源不可命中，那里只能反射到天花板；
+#   3) 噪声水平：Direct 没有 NEE/MIS，同样 spp 下明显更脏。
+#
+# 用法：导入本文件 -> Integrator 选 Direct -> 1920x1080 / 1024 spp / Depth 8 /
+#       Aspect 1.777778 -> 点 Cornell Box Camera Preset -> 渲出 M4_02_direct_cornell.png
+Begin Material
+
+Material White
+Prop diffuseColor RGB 0.73 0.73 0.73
+
+Material Red
+Prop diffuseColor RGB 0.63 0.065 0.05
+
+Material Green
+Prop diffuseColor RGB 0.14 0.45 0.091
+
+# 类型 3 = 导体（纯镜面）
+Material Mirror 3
+Prop reflect RGB 0.97 0.97 0.97
+
+# 类型 5 = GGX 微表面（metallic=1 -> 没有漫反射项，与 Lambert 房间不冲突）
+Material GlossyMetal 5
+Prop baseColor RGB 0.95 0.90 0.80
+Prop roughness Float 0.20
+Prop metallic Float 1.0
+
+End
+
+# ---- 房间：五个平面（朝内法线），前面 z=1 开口给相机 ----
+Begin Model
+Model Room
+
+Plane LeftWall Red
+N 1 0 0
+P -1 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane RightWall Green
+N -1 0 0
+P 1 -1 1
+U 0 2.5 0
+V 0 0 3
+
+Plane Floor White
+N 0 1 0
+P -1 -1 1
+U 2 0 0
+V 0 0 3
+
+Plane Ceiling White
+N 0 -1 0
+P -1 1.5 1
+U 2 0 0
+V 0 0 3
+
+Plane BackWall White
+N 0 0 -1
+P -1 -1 4
+U 2 0 0
+V 0 2.5 0
+
+End
+
+# ---- 三个球：漫反射白球 / 镜面球 / 粗糙金属球 ----
+# 深度约束：相机垂直视场 40°，深度 z 处画面只覆盖 y ∈ ±0.364·z；球坐在地面 y=-1，
+# 因此球心 z 必须 >= 2.75 才不会出画（与 M3 的推导相同）。
+Begin Model
+Model Objects
+
+Sphere WhiteBall White
+N 0 0 1
+P -0.55 -0.68 3.15
+R 0.32
+
+Sphere GlossyBall GlossyMetal
+N 0 0 1
+P 0.35 -0.68 3.05
+R 0.32
+
+Sphere MirrorBall Mirror
+N 0 0 1
+P -0.12 -0.84 2.90
+R 0.16
+
+End
+
+# 面积光：0.5x0.5，IRV = 9.4π（物理单位，见文件头），悬在镜面球的前上方，
+# 这样镜面球的上半部分能直接看到灯（DIRECT 模式下这里是天花板）。单面发光，法线朝下。
+Begin Light
+Area TopLight
+IRV 9.4 9.4 9.4
+P -0.25 1.42 2.10
+U 0.5 0 0
+V 0 0 0.5
+End

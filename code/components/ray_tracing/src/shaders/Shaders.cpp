@@ -34,8 +34,14 @@ namespace RayTracing
     }
 
     // 大作业 A1 · M4：余弦加权采样漫反射半球方向
-    //   pdf  = cosθ / π
-    //   weight = f·cos/pdf ，其中 f = albedo（沿用框架"省略 1/π"的约定）→ weight = albedo·π
+    //
+    // ⚠️ 这里用**物理**的 Lambert BRDF：f = albedo/π，pdf = cosθ/π，于是
+    //        weight = f·cos/pdf = albedo  ≤ 1
+    // 一开始我沿用了框架"省略 1/π"的约定（f = albedo，weight = albedo·π ≈ 2.29），
+    // 结果每次漫反射弹射都把亮度乘 2.29：7 个顶点就是 87 倍，整张图 99.9% 像素饱和，
+    // 而且吞吐量恒大于 1 让俄罗斯轮盘的 q 一直被夹在 0.95（实测终止率只有 5.4%）。
+    // DIRECT 模式之所以没暴露这个问题，是因为它的 Lambert 根本不弹射。
+    // 补偿方式放在场景侧：PT 用的场景把光源 IRV 乘 π，曝光就与 M1 对齐了。
     BsdfSample Lambertian::sampleDiffuse(const Vec3& in, const Vec3& normal, float u1, float u2) const {
         BsdfSample result;
         const Vec3 N = glm::normalize(normal);
@@ -54,7 +60,7 @@ namespace RayTracing
 
         result.direction = L;
         result.pdf       = NdotL / RT_PI;
-        result.weight    = diffuseColor * RT_PI;
+        result.weight    = diffuseColor;   // 物理 BRDF：albedo/π 与 pdf=cos/π 相消后就是 albedo
         result.valid     = true;
         return result;
     }
@@ -63,6 +69,16 @@ namespace RayTracing
         (void)in;
         const float NdotL = glm::dot(glm::normalize(normal), glm::normalize(out));
         return (NdotL > 0.f) ? (NdotL / RT_PI) : 0.f;
+    }
+
+    // 物理的 Lambert BRDF·cosθ = (albedo/π)·cosθ
+    // 注意：不能直接用 directLight()，那是框架"省略 1/π"的非物理响应，
+    // 只有 DIRECT 积分器才该用它（否则 PT 会系统性偏亮 π 倍）。
+    RGB Lambertian::neeIntegrand(const Vec3& in, const Vec3& out, const Vec3& normal) const {
+        (void)in;
+        const float ndotl = glm::dot(normal, out);
+        if (ndotl <= 0.f) return Vec3{0.f, 0.f, 0.f};
+        return diffuseColor * (ndotl / RT_PI);
     }
 
     // --------------------------------- Phong --------------------------------
@@ -107,7 +123,7 @@ namespace RayTracing
 
         result.direction = L;
         result.pdf       = NdotL / RT_PI;
-        result.weight    = diffuseColor * RT_PI;
+        result.weight    = diffuseColor;   // 物理 BRDF：albedo/π 与 pdf=cos/π 相消后就是 albedo
         result.valid     = true;
         return result;
     }
@@ -118,11 +134,12 @@ namespace RayTracing
         return (NdotL > 0.f) ? (NdotL / RT_PI) : 0.f;
     }
 
+    // 物理的漫反射项：(albedo/π)·cosθ（与 pdfBsdf = cos/π 配对）
     RGB Phong::neeIntegrand(const Vec3& in, const Vec3& out, const Vec3& normal) const {
         (void)in;
         const float ndotl = glm::dot(normal, out);
         if (ndotl <= 0.f) return Vec3{0.f, 0.f, 0.f};
-        return diffuseColor * ndotl;   // 只有漫反射项，与 pdfBsdf 配对
+        return diffuseColor * (ndotl / RT_PI);   // 只有漫反射项，与 pdfBsdf 配对
     }
 
     // ------------------------------- Conductor ------------------------------

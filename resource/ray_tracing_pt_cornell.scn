@@ -8,9 +8,13 @@
 # 相机：点 UI 的 "Cornell Box Camera Preset"（position 0,0,0 / lookAt 0,0,1028 / fov 40）
 # Aspect 用 1.777778（1920x1080）；Depth 建议 8（PT 模式深度由俄罗斯轮盘控制，这里只是上限）。
 #
-# 约定：房间四壁是旧 Lambert 材质（响应 albedo·cosθ，不含 1/π），所以光源 IRV 用 9.4
-#      与 M1 一致；镜子(type 3) 与金属(type 5, metallic=1) 都没有漫反射项，
-#      不受这个约定影响，因此这里不需要像 M3 那样把 IRV 乘 π。
+# 约定（重要）：这个场景是给 **PathTracing** 用的。
+#   PT 模式的漫反射用物理 BRDF（f = albedo/π），而框架既有的 DIRECT 用 albedo·cosθ
+#   （省略 1/π）。同一盏灯在两种约定下的亮度差 π 倍，所以：
+#     - PT 用本文件：IRV = 9.4π ≈ 29.531，墙面亮度与 M1 对齐；
+#     - DIRECT 对照用 ray_tracing_pt_cornell_direct.scn：同样的几何，IRV = 9.4。
+#   两张图因此曝光一致，对比图里只剩"算法差异"（颜色溢出 / 镜子里有没有灯 / 噪声）。
+#   镜子(type 3) 与金属(type 5, metallic=1) 没有漫反射项，不受这个差异影响。
 
 Begin Material
 
@@ -94,11 +98,11 @@ R 0.16
 
 End
 
-# 面积光：0.5x0.5，IRV 9.4（与 M1 同约定），悬在镜面球的前上方，
+# 面积光：0.5x0.5，IRV = 9.4π（物理单位，见文件头），悬在镜面球的前上方，
 # 这样镜面球的上半部分能直接看到灯（DIRECT 模式下这里是天花板）。单面发光，法线朝下。
 Begin Light
 Area TopLight
-IRV 9.4 9.4 9.4
+IRV 29.531 29.531 29.531
 P -0.25 1.42 2.10
 U 0.5 0 0
 V 0 0 0.5
