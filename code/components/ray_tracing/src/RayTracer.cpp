@@ -171,6 +171,28 @@ namespace RayTracing
         merged.kdDepth  = useAccel ? kdTree.getMaxDepth() : 0;
         stats = merged;
 
+        // ---------------------------------------------------------------
+        // 大作业 A1 · M4：一致性自检
+        // 每个像素的每个样本至少会发射 1 条主光线，所以
+        //     primaryRays 必须恰好等于 width × height × samples
+        // 一旦不等，说明"参数"和"实际跑的循环"对不上 —— 最常见的成因是
+        // app 与组件 DLL 的编译版本不一致（RenderOption 结构体跨 DLL 传递），
+        // 其次是编译时源码处于中间状态。这种情况下的图必然是错的，
+        // 所以这里直接打警告，不要让人对着一张黑图猜。
+        // ---------------------------------------------------------------
+        const size_t expectedPrimary = (size_t)renderWidth * (size_t)renderHeight * (size_t)samples;
+        if (stats.primaryRays != expectedPrimary) {
+            getServer().logger.warning("[RayTracing] 参数自检失败: 主光线 " + formatNumber(stats.primaryRays)
+                + " 条, 但 " + to_string(renderWidth) + "x" + to_string(renderHeight)
+                + " x " + to_string(samples) + " spp 应为 " + formatNumber(expectedPrimary) + " 条");
+            getServer().logger.warning("[RayTracing] 这通常意味着 程序与组件 DLL 版本不一致（请全部重新生成），"
+                                       "或渲染被提前中断；此时的图不可用。");
+        }
+        if (stats.primaryRays > 0 && stats.primTests == 0) {
+            getServer().logger.warning("[RayTracing] 参数自检失败: 一条求交测试都没有做，"
+                                       "但场景里有几何体 —— 结果必然是黑图。");
+        }
+
         logStatistics();
 
         return {pixels, renderWidth, renderHeight};
