@@ -790,7 +790,7 @@ namespace RayTracing
                             // ptMis 关闭时 pdfBsdf 置 0，于是 wLight 恒为 1（NEE 全权负责）
                             const float pdfBsdf  = ptMis ? shader->pdfBsdf(in, L, normal) : 0.f;
                             const float wLight   = misWeight(pdfLight, pdfBsdf);
-                            threadStats.misLightW++;
+                            if (ptMis) threadStats.misLightW++;   // 关掉 MIS 时权重恒为 1，不计入
 
                             // 被积函数一律用 neeIntegrand()：它与 pdfBsdf() 配对，
                             // 也就是"能被 BSDF 采样覆盖"的那部分。
