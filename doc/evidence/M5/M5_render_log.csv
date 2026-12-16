@@ -1,0 +1,9 @@
+file,scene,renderer,integrator,width,height,spp,depth,aspect,seconds,rays,prim_tests,prim_per_ray,nodes,leaves,node_depth,build_ms,notes
+M5_01_bvh_mesh.png,ray_tracing_mesh.scn,RayTracingBVH,direct,1920,1080,64,6,1.777778,7.195,132710400,3590005359,27.05,2645,1323,14,12.72,恐龙网格4000三角面 BVH(SAH 分桶12) 主图
+M5_02_kdtree_mesh.png,ray_tracing_mesh.scn,RayTracingKDTree,direct,1920,1080,64,6,1.777778,324.910,132710400,207601271242,1564.32,525,242,9,1.01,同条件 KD-Tree(中位数) 对照 比BVH慢45.2倍
+M5_03_compare_log.png,ray_tracing_mesh.scn,RayTracingCompare,direct,320,180,8,6,1.777778,10.247,460800,9026336494,19588.40,,,,,四遍对比第一遍: 直接遍历 参考基准
+M5_03_compare_log.png,ray_tracing_mesh.scn,RayTracingCompare,direct,320,180,8,6,1.777778,1.092,460800,721021305,1564.72,525,242,9,0.74,KD-Tree(中位数) 加速9.38倍 求交减少12.52倍
+M5_03_compare_log.png,ray_tracing_mesh.scn,RayTracingCompare,direct,320,180,8,6,1.777778,0.946,460800,646167366,1402.27,604,270,11,3.65,KD-Tree(SAH) 加速10.83倍 求交减少13.97倍
+M5_03_compare_log.png,ray_tracing_mesh.scn,RayTracingCompare,direct,320,180,8,6,1.777778,0.096,460800,12469412,27.06,2645,1323,14,10.12,BVH(SAH) 加速106.40倍 求交减少723.88倍 比KD快11.338倍
+M5_04_log_bvh.png,-,RayTracingBVH,direct,-,-,-,-,-,-,-,-,-,-,-,-,-,M5_01 的日志: BVH 节点/深度/构建用时/求交次数
+M5_05_log_kd.png,-,RayTracingKDTree,direct,-,-,-,-,-,-,-,-,-,-,-,-,-,M5_02 的日志: KD-Tree(中位数) 同样指标
