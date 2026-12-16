@@ -1,0 +1,15 @@
+file,scene,renderer,integrator,switches,width,height,spp,depth,aspect,tonemap,exposure,hdr,seconds,rays,prim_tests,prim_per_ray,nodes,leaves,node_depth,build_ms,notes
+M6_01_legacy_exp1.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,NEE+MIS+RR,1920,1080,512,8,1.777778,Legacy,1.00,off,116.469,4116610467,41054587138,9.97,1,1,0,0.00,A/B 基线 均值 92.26 纯白 0.19% 任一通道>=254 0.22% 平均路径 3.88 顶点 RR 终止 61.1%
+M6_02_aces_exp1.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,NEE+MIS+RR,1920,1080,512,8,1.777778,ACES,1.00,off,120.748,4116610467,41054587138,9.97,1,1,0,0.00,同曝光 ACES 对照 均值 112.21(+21.6%) 纯白 0.05% 任一通道>=254 0.06% 光线/求交数与 M6_01 完全一致
+M6_03_legacy_exp4.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,NEE+MIS+RR,1920,1080,256,8,1.777778,Legacy,4.00,off,54.970,2058303660,20527443077,9.97,1,1,0,0.00,A/B 高光对照 Legacy@4 均值 178.91 纯白 9.88% 任一通道>=254 35.68% clamp 把高光顶成 255
+M6_04_aces_exp4.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,NEE+MIS+RR,1920,1080,256,8,1.777778,ACES,4.00,off,56.926,2058303660,20527443077,9.97,1,1,0,0.00,A/B 高光对照 ACES@4 均值 185.78 纯白 0.16% 任一通道>=254 0.18% 与 M6_03 同采样 逐像素满足 ACES 曲线 高光不截断
+M6_05_gallery_ggx_aces.png,ray_tracing_ggx.scn,RayTracingKDTree,direct,-,1920,1080,1024,6,1.777778,ACES,1.00,off,107.265,2354086405,62512207060,26.55,3,2,1,0.00,画廊 GGX 粗糙度阶梯 均值 146.78 纯白 0.02% (M3_01 Legacy 同场景均值 124.98) GGX 采样 230720005
+M6_06_gallery_mesh_aces.png,ray_tracing_mesh.scn,RayTracingBVH,direct,-,1920,1080,64,6,1.777778,ACES,1.00,off,15.269,132710400,3590005359,27.05,2645,1323,14,14.59,画廊恐龙网格 均值 87.09 纯白 0.00% (M5_01 Legacy 同场景均值 73.13) 光线/求交数与 M5_01 完全一致
+M6_07_hdr.png,ray_tracing_pt_cornell.scn,RayTracingKDTree,pathtrace,NEE+MIS+RR,640,360,256,8,1.777778,ACES,1.00,on,6.622,228696956,2280680363,9.97,1,1,0,0.00,PNG + M6_07_hdr.pfm (32F) HDR 线性亮度 min 0.0000 max 28.6450 mean 0.1607 亮度>1 0.20% PNG 与 ACES(PFM) 逐像素一致 max diff 1
+M6_09_gallery_shapes_aces.png,ray_tracing_gallery.scn,RayTracingBVH,pathtrace,NEE+MIS+RR,1920,1080,512,8,1.777778,ACES,1.00,off,183.723,4108220393,41533864223,10.11,2673,1337,15,11.18,多几何体画廊 4020 三角面(恐龙4000+立方体12+棱柱8)+1球+5平面 均值 113.88 GGX 采样 51570332 RR 终止 64.3% 平均路径 3.87
+M6_08_settings_panel.png,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,M6_02 配置的参数面板 Tone Mapping=ACES Exposure=1.00 Save HDR 未勾
+M6_10_log_ab_exp1.png,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,M6_01/M6_02 的 Log 面板 (Legacy/ACES 曝光 1.00)
+M6_11_log_ab_exp4.png,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,M6_03/M6_04 的 Log 面板 (Legacy/ACES 曝光 4.00)
+M6_12_log_gallery_ggx_mesh.png,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,M6_05/M6_06 的 Log 面板 (GGX Direct/KD 与 mesh Direct/BVH)
+M6_13_log_hdr_pfm.png,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,M6_07 的 Log 面板 (含两条 [RenderExport] 与 HDR 线性缓冲统计)
+M6_14_log_gallery_shapes.png,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,M6_09 的 Log 面板 (4020 三角面 + BVH + ACES)
