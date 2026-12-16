@@ -33,6 +33,11 @@ namespace RayTracing
             else {
                 Export::ifRequested(pixels, width, height);
             }
+            // 大作业 A1 · M6：需要时再写一份**线性 HDR**（.pfm，与 PNG 同名）
+            if (spScene->renderOption.saveHdr) {
+                Export::writeNamedPfm(tracer.getLinearPixels(), width, height,
+                                      spScene->renderOption.saveDir, spScene->renderOption.saveFileName);
+            }
             getServer().screen.set(pixels, width, height);
             tracer.release(result);
         }

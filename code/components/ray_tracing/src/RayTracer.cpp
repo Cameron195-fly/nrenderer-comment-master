@@ -48,6 +48,31 @@ namespace RayTracing
         return r0 + (1.f - r0) * c * c * c * c * c;
     }
 
+    // 大作业 A1 · M6：ACES filmic 色调映射（Narkowicz 2015 的拟合式）
+    //   f(x) = x(2.51x + 0.03) / (x(2.43x + 0.59) + 0.14)
+    // 它把 [0, +inf) 的线性辐射亮度压进 [0,1]：中间调保持线性、高光平滑地"卷"向 1，
+    // 不会像 clamp 那样一刀切掉高光里的层次。
+    static inline float acesFilmicFilm(float x) {
+        if (!(x > 0.f)) return 0.f;
+        const float num = x * (2.51f * x + 0.03f);
+        const float den = x * (2.43f * x + 0.59f) + 0.14f;
+        const float v = num / den;
+        return v < 0.f ? 0.f : (v > 1.f ? 1.f : v);
+    }
+    static inline Vec3 acesFilmic(const Vec3& c) {
+        return Vec3{ acesFilmicFilm(c.x), acesFilmicFilm(c.y), acesFilmicFilm(c.z) };
+    }
+
+    // sRGB 光电传递函数（IEC 61966-2-1 的分段式）：线性 -> 显示编码
+    static inline float srgbEncode1(float v) {
+        if (!(v > 0.f)) return 0.f;
+        if (v <= 0.0031308f) return 12.92f * v;
+        return 1.055f * powf(v, 1.f / 2.4f) - 0.055f;
+    }
+    static inline Vec3 srgbEncode(const Vec3& c) {
+        return Vec3{ srgbEncode1(c.x), srgbEncode1(c.y), srgbEncode1(c.z) };
+    }
+
     // 把非法数值（NaN、无穷大）清理成 0
     static inline float sanitize(float v) {
         if (!std::isfinite(v)) return 0.f;
@@ -111,7 +136,14 @@ namespace RayTracing
                 + ", RussianRoulette=" + (ptRr ? "on" : "OFF"));
         }
 
+        // 大作业 A1 · M6：色彩管理参数
+        toneMap  = (scene.renderOption.toneMap == 1) ? 1 : 0;
+        exposure = (scene.renderOption.exposure > 0.f) ? scene.renderOption.exposure : 1.f;
+        saveHdr  = scene.renderOption.saveHdr;
+        if (linearPixels) { delete[] linearPixels; linearPixels = nullptr; }
+
         RGBA* pixels = new RGBA[(size_t)renderWidth * renderHeight];
+        if (saveHdr) linearPixels = new RGBA[(size_t)renderWidth * renderHeight];
 
         // 为每个材质创建对应的着色器
         shaderPrograms.clear();
@@ -217,6 +249,7 @@ namespace RayTracing
     void RayTracer::release(const RenderResult& r) {
         auto [pixels, width, height] = r;
         delete[] pixels;
+        if (linearPixels) { delete[] linearPixels; linearPixels = nullptr; }   // M6：HDR 缓冲
     }
 
     // 渲染任务：处理 offset、offset+step、... 这些扫描行
@@ -254,10 +287,23 @@ namespace RayTracing
                 }
                 color /= float(samples);
 
-                // 颜色后处理：清理非法值 -> 截断到 [0,1] -> 伽马校正
+                // 颜色后处理（大作业 A1 · M6：清理非法值 -> 曝光 -> 色调映射 -> 显示编码）
                 color = Vec3{sanitize(color.x), sanitize(color.y), sanitize(color.z)};
-                color = NRenderer::clamp(color);
-                color = gamma(color);
+                if (exposure != 1.f) color *= exposure;
+
+                // 线性 HDR 副本：存的是**色调映射之前**的值（可以 >1），PFM 导出用
+                if (linearPixels) linearPixels[(height - i - 1) * width + j] = RGBA{color, 1.f};
+
+                if (toneMap == 1) {
+                    // ACES filmic：高光平滑压向 1（保留层次），再按 sRGB 编码
+                    color = acesFilmic(color);
+                    color = srgbEncode(color);
+                }
+                else {
+                    // legacy：截断到 [0,1] 后 gamma = sqrt（M1–M5 的行为，逐字节保持不变）
+                    color = NRenderer::clamp(color);
+                    color = gamma(color);
+                }
 
                 // 注意：图像坐标系的原点在左上角，而屏幕缓冲区的原点在左下角，因此需要翻转
                 pixels[(height - i - 1) * width + j] = RGBA{color, 1.f};
@@ -684,6 +730,35 @@ namespace RayTracing
                      + ", 光线 " + formatNumber(stats.rays) + " 条"
                      + ", 求交测试 " + formatNumber(stats.primTests) + " 次"
                      + ", 平均每条光线 " + string(buffer) + " 次");
+
+        // 大作业 A1 · M6：色彩管理参数与线性 HDR 缓冲的统计，证据截图可以从日志核对
+        {
+            char expBuf[64];
+            snprintf(expBuf, sizeof(expBuf), "%.2f", exposure);
+            logger.log("[RayTracing] 色彩管理: 色调映射="
+                     + string(toneMap == 1 ? "ACES filmic + sRGB OETF" : "Legacy(clamp + sqrt)")
+                     + ", 曝光=" + string(expBuf)
+                     + ", 线性 HDR 缓冲=" + (saveHdr ? "on" : "off"));
+        }
+        if (saveHdr && linearPixels) {
+            const size_t total = (size_t)renderWidth * (size_t)renderHeight;
+            double minLum = 1e30, maxLum = 0.0, sumLum = 0.0;
+            size_t overOne = 0;
+            for (size_t i = 0; i < total; ++i) {
+                const RGBA& p = linearPixels[i];
+                const double lum = 0.2126 * p.x + 0.7152 * p.y + 0.0722 * p.z;
+                if (lum < minLum) minLum = lum;
+                if (lum > maxLum) maxLum = lum;
+                sumLum += lum;
+                if (lum > 1.0) ++overOne;
+            }
+            char hdrBuf[192];
+            snprintf(hdrBuf, sizeof(hdrBuf),
+                     "[RayTracing] HDR 线性缓冲: 亮度 min %.4f / max %.4f / mean %.4f, 亮度>1 的像素 %.2f%%",
+                     minLum, maxLum, total > 0 ? sumLum / double(total) : 0.0,
+                     total > 0 ? 100.0 * double(overOne) / double(total) : 0.0);
+            logger.log(string(hdrBuf));
+        }
 
         if (envMap.valid()) {
             logger.log("[RayTracing] 环境贴图: 背景命中 " + formatNumber(stats.envMissRays)

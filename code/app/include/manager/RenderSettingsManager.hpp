@@ -27,6 +27,10 @@ namespace NRenderer
         bool ptNee = true;              // false = 不做 NEE，只靠 BSDF 采样撞上光源
         bool ptMis = true;              // false = 不做 MIS，光源采样权重恒为 1、BSDF 命中光源不计
         bool ptRr  = true;              // false = 不做俄罗斯轮盘，回到深度硬截断
+        // 大作业 A1 · M6：色彩管理
+        int   toneMap  = 0;             // 0 = legacy clamp+sqrt，1 = ACES filmic + sRGB
+        float exposure = 1.f;           // 曝光（线性域）
+        bool  saveHdr  = false;         // 额外写一份线性 HDR（.pfm）
         RenderSettings()
             : width             (500)
             , height            (500)

@@ -22,6 +22,9 @@ namespace NRenderer
         ro.ptNee = renderSettings.ptNee;                    // 大作业 A1 · M4：三个技术开关
         ro.ptMis = renderSettings.ptMis;
         ro.ptRr  = renderSettings.ptRr;
+        ro.toneMap  = renderSettings.toneMap;               // 大作业 A1 · M6：色彩管理
+        ro.exposure = renderSettings.exposure;
+        ro.saveHdr  = renderSettings.saveHdr;
         this->scene->renderOption = ro;
     }
 

@@ -96,6 +96,22 @@ namespace NRenderer
             ImGui::TextUnformatted("  pathtrace: area lights become hit-able, IBL diffuse term is off");
         }
 
+        // 大作业 A1 · M6：色彩管理
+        //   Legacy = clamp + sqrt（M1–M5 的行为，默认）
+        //   ACES   = ACES filmic 色调映射 + sRGB OETF（高光平滑压向 1，保留层次）
+        //   Exposure = 线性域曝光，在色调映射之前乘
+        ImGui::Separator();
+        static const char* kToneMapNames[] = {
+            "Legacy: clamp + sqrt (M1-M5)",
+            "ACES filmic + sRGB OETF"
+        };
+        int toneMapIndex = (rs.toneMap == 1) ? 1 : 0;
+        if (ImGui::Combo("Tone Mapping##ToneMapCombo", &toneMapIndex, kToneMapNames, 2)) {
+            rs.toneMap = toneMapIndex;
+        }
+        ImGui::InputFloat("Exposure##ExposureInput", &rs.exposure, 0.1f, 1.0f, "%.2f");
+        if (rs.exposure < 0.0f) rs.exposure = 0.0f;
+
         // 大作业 A1 · M1：渲染完成后保存图片
         // 目录来自环境变量 NR_RENDER_OUT（由 render_M1.bat 设置），这里只填文件名，
         // 所以同一个会话里连续渲染多张图，只要改这一格，不需要重启程序。
@@ -130,6 +146,8 @@ namespace NRenderer
             rs.saveDir = dirBuf;
             rs.saveFileName = nameBuf;
             ImGui::TextUnformatted("render end -> Dir\\File Name (png/bmp by extension)");
+            // 大作业 A1 · M6：额外写一份线性 HDR（.pfm，与上面的文件名同名）
+            ImGui::Checkbox("Save HDR (.pfm)##SaveHdrCheck", &rs.saveHdr);
         }
     }
 

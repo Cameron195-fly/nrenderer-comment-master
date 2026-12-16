@@ -54,6 +54,12 @@ namespace RayTracing
         bool useAccel = false;              // 是否使用加速结构
         bool useBvh   = false;              // 大作业 A1 · M5：true = BVH(SAH)，false = KD-Tree（实验三）
         bool kdUseSah = false;              // M5：KD-Tree 是否改用 SAH 划分（默认中位数，与实验三一致）
+
+        // 大作业 A1 · M6：色彩管理
+        int   toneMap  = 0;                 // 0 = legacy clamp+sqrt，1 = ACES filmic + sRGB
+        float exposure = 1.f;               // 曝光（线性域，色调映射之前乘）
+        bool  saveHdr  = false;             // 是否额外产出线性 HDR 缓冲（写 .pfm 用）
+        RGBA* linearPixels = nullptr;       // 线性 HDR 缓冲（saveHdr 时分配，release() 释放）
         KdTree kdTree;                      // KD-Tree 加速结构（实验三）
         Bvh    bvh;                         // BVH(SAH) 加速结构（M5）
         int maxDepth = 4;                   // 最大递归深度
@@ -98,6 +104,9 @@ namespace RayTracing
         inline double getTraceTime() const { return traceTimeMs; }
         // 大作业 A1 · M5：让 KD-Tree 用 SAH 划分（与 Bvh 的 SAH 对比用）
         void setKdUseSah(bool v) { kdUseSah = v; }
+
+        // 大作业 A1 · M6：线性 HDR 结果（saveHdr=true 时有效；生命周期由 release() 管理）
+        inline const RGBA* getLinearPixels() const { return linearPixels; }
 
         // 输出性能统计日志
         void logStatistics() const;

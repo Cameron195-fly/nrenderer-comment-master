@@ -14,8 +14,8 @@
 //   - 不引入任何图像库：zlib 流用 deflate 的"存储块"(BTYPE=00) 自己拼，
 //     文件比压缩后大一些（1920x1080 约 6 MB），但完全合法、任何软件都能打开。
 //
-// 行序：BMP 自下而上、PNG 自上而下；渲染缓冲里 index 0 是最下面一行
-// （RayTracer 写像素时做过垂直翻转），所以 BMP 直接顺序写、PNG 倒序写。
+// 行序：渲染缓冲里 index 0 是画面最上面一行（与 PNG 的扫描顺序一致）。
+// PNG 自上而下，BMP 与 PFM 的标准都是自下而上，所以 PNG 顺序写、BMP/PFM 倒序写。
 
 #include <cctype>
 #include <cstdio>
@@ -272,6 +272,73 @@ namespace Export
             path += "render_" + string(stamp) + "_"
                   + to_string(width) + "x" + to_string(height) + ".bmp";
             return path;
+        }
+
+        // ------------------------------------------------------------------ 大作业 A1 · M6
+        // PFM（Portable Float Map）：**线性浮点** HDR 图像格式，适合存"色调映射之前"的渲染结果。
+        //   文件头：  PF\n<width> <height>\n-1.0\n
+        //   像素体：  每像素 3 个 float32（R,G,B），**行序自下而上**，-1.0 表示小端。
+        // 像素缓冲区行 0 是画面最上面一行（与 PNG 一致），而 PFM 的行序是自下而上，
+        // 所以这里要从最后一行往前倒着写。（M6 初次实现误以为行 0 在下面而正序写了，
+        // 用 M6_07 和同名 PNG 逐像素比对时发现上下颠倒，已修正。）
+        inline bool writePfm(const RGBA* pixels, unsigned int width, unsigned int height, const string& path) {
+            FILE* fp = fopen(path.c_str(), "wb");
+            if (!fp) return false;
+            if (fprintf(fp, "PF\n%u %u\n-1.0\n", width, height) < 0) { fclose(fp); return false; }
+            vector<float> row((size_t)width * 3);
+            bool ok = true;
+            for (unsigned int yy = 0; yy < height && ok; yy++) {
+                const unsigned int y = height - 1 - yy;    // PFM：先写画面最下面一行
+                for (unsigned int x = 0; x < width; x++) {
+                    const RGBA& p = pixels[(size_t)y * width + x];
+                    row[x * 3 + 0] = p.r;
+                    row[x * 3 + 1] = p.g;
+                    row[x * 3 + 2] = p.b;
+                }
+                ok = fwrite(row.data(), sizeof(float), row.size(), fp) == row.size();
+            }
+            fclose(fp);
+            return ok;
+        }
+
+        // 把路径的扩展名换成 ext；没有扩展名就追加
+        inline string withExtension(const string& path, const string& ext) {
+            const size_t dot = path.find_last_of('.');
+            const size_t slash = path.find_last_of("\\/");
+            if (dot == string::npos || (slash != string::npos && dot < slash)) return path + ext;
+            return path.substr(0, dot) + ext;
+        }
+
+        // 与 writeNamed 同一套目录规则，只是把扩展名换成 .pfm，写出**线性 HDR**
+        inline void writeNamedPfm(const RGBA* pixels, unsigned int width, unsigned int height,
+                                  const string& dirName, const string& fileName) {
+            if (!pixels || fileName.empty()) return;
+
+            const bool absolute = (fileName.size() > 1 && fileName[1] == ':')
+                               || (!fileName.empty() && (fileName[0] == '\\' || fileName[0] == '/'));
+            string path;
+            const char* dir = (dirName.empty() ? getenv("NR_RENDER_OUT") : dirName.c_str());
+            if (absolute) {
+                path = fileName;
+            }
+            else if (dir && *dir) {
+                path = dir;
+                if (path.back() != '\\' && path.back() != '/') path += '\\';
+                path += fileName;
+            }
+            else {
+                path = fileName;
+            }
+            path = withExtension(path, ".pfm");
+
+            auto& logger = getServer().logger;
+            if (writePfm(pixels, width, height, path)) {
+                logger.success(string("[RenderExport] 已导出 HDR(线性浮点) ") + path
+                             + "  (" + to_string(width) + "x" + to_string(height) + ", PFM 32F)");
+            }
+            else {
+                logger.warning(string("[RenderExport] HDR 导出失败: ") + path);
+            }
         }
 
         // 用 UI 里填的文件名 + 环境变量 NR_RENDER_OUT（当作目录）写盘
