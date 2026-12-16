@@ -23,6 +23,7 @@
 #include "Ray.hpp"
 #include "Stats.hpp"
 #include "accel/Aabb.hpp"
+#include "accel/Bvh.hpp"       // 大作业 A1 · M5：BVH(SAH) 加速结构
 #include "accel/KdTree.hpp"
 #include "intersections/HitRecord.hpp"
 #include "intersections/intersections.hpp"
@@ -50,8 +51,11 @@ namespace RayTracing
 
         EnvMap envMap;                      // 环境贴图（大作业 A1 · M2，未提供时 valid()==false）
 
-        bool useAccel = false;              // 是否使用 KD-Tree 加速
-        KdTree kdTree;                      // 加速结构
+        bool useAccel = false;              // 是否使用加速结构
+        bool useBvh   = false;              // 大作业 A1 · M5：true = BVH(SAH)，false = KD-Tree（实验三）
+        bool kdUseSah = false;              // M5：KD-Tree 是否改用 SAH 划分（默认中位数，与实验三一致）
+        KdTree kdTree;                      // KD-Tree 加速结构（实验三）
+        Bvh    bvh;                         // BVH(SAH) 加速结构（M5）
         int maxDepth = 4;                   // 最大递归深度
         int samples = 1;                    // 每像素采样数
         unsigned int threadNum = 1;         // 渲染线程数
@@ -77,6 +81,8 @@ namespace RayTracing
 
     public:
         RayTracer(SharedScene spScene, bool useAccel);
+        // 大作业 A1 · M5：可选 BVH(SAH)
+        RayTracer(SharedScene spScene, bool useAccel, bool useBvh);
         ~RayTracer() = default;
 
         // 执行渲染（注意：调用前需要先把场景中的物体变换到世界坐标）
@@ -90,6 +96,8 @@ namespace RayTracing
         inline bool isAccelerated() const { return useAccel; }
         inline double getBuildTime() const { return buildTimeMs; }
         inline double getTraceTime() const { return traceTimeMs; }
+        // 大作业 A1 · M5：让 KD-Tree 用 SAH 划分（与 Bvh 的 SAH 对比用）
+        void setKdUseSah(bool v) { kdUseSah = v; }
 
         // 输出性能统计日志
         void logStatistics() const;

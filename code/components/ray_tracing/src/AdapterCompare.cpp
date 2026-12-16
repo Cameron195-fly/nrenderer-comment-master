@@ -1,7 +1,7 @@
-﻿// 加速前后性能对比 —— 适配器（实验三）
-// 一次渲染中先后用"直接遍历"和"KD-Tree"两种方式渲染同一个场景，
-// 把两次的耗时、求交次数、加速比以及两张图像的差异输出到日志面板，
-// 屏幕上显示 KD-Tree 版本的结果，方便直接截图完成性能对比实验。
+// 加速前后性能对比 —— 适配器（实验三 → 大作业 A1 · M5 扩展）
+// 一次渲染中先后用「直接遍历」「KD-Tree」「BVH(SAH)」三种方式渲染同一个场景，
+// 把三者的耗时、求交次数、加速比以及图像差异输出到日志面板，
+// 屏幕上显示 KD-Tree 版本的结果（与实验三的行为保持一致）。
 #include "server/Server.hpp"
 #include "component/RenderComponent.hpp"
 
@@ -38,6 +38,21 @@ namespace RayTracing
         return string(buffer);
     }
 
+    // 逐像素比较两张图（返回最大通道差与平均通道差）
+    static void compareImages(const RGBA* a, const RGBA* b, size_t totalPixels,
+                              double& maxDiff, double& meanDiff) {
+        maxDiff = 0.0;
+        double sumDiff = 0.0;
+        for (size_t i = 0; i < totalPixels; i++) {
+            for (int c = 0; c < 3; c++) {
+                const double d = fabs(double(a[i][c]) - double(b[i][c]));
+                if (d > maxDiff) maxDiff = d;
+                sumDiff += d;
+            }
+        }
+        meanDiff = totalPixels > 0 ? sumDiff / double(totalPixels * 3) : 0.0;
+    }
+
     class CompareAdapter : public RenderComponent
     {
     public:
@@ -45,49 +60,71 @@ namespace RayTracing
         {
             auto& logger = getServer().logger;
 
-            // 只做一次顶点变换，保证两遍渲染使用的是同一份世界坐标数据
+            // 只做一次顶点变换，保证几遍渲染使用的是同一份世界坐标数据
             VertexTransformer::exec(spScene);
 
             const unsigned int width = spScene->renderOption.width;
             const unsigned int height = spScene->renderOption.height;
+            const size_t totalPixels = (size_t)width * height;
 
-            logger.log("[对比] 开始渲染：第一遍不使用加速结构，第二遍使用 KD-Tree，请耐心等待...");
+            logger.log("[对比] 开始渲染：四种方式各渲一遍 —— ① 直接遍历 ② KD-Tree(中位数) ③ KD-Tree(SAH) ④ BVH(SAH)，请耐心等待...");
 
-            // ---------------- 第一遍：不使用加速结构 ----------------
+            // ---------------- ① 不使用加速结构 ----------------
             RayTracer bruteForce{spScene, false};
             auto bruteResult = bruteForce.render();
             RGBA* brutePixels = get<0>(bruteResult);
             const RenderStats bruteStats = bruteForce.getStats();
             const double bruteSeconds = bruteForce.getTraceTime() / 1000.0;
 
-            // ---------------- 第二遍：使用 KD-Tree ----------------
-            RayTracer accelerated{spScene, true};
-            auto acceleratedResult = accelerated.render();
-            RGBA* accelPixels = get<0>(acceleratedResult);
-            const RenderStats accelStats = accelerated.getStats();
-            const double accelSeconds = accelerated.getTraceTime() / 1000.0;
-            const double buildMs = accelerated.getBuildTime();
+            // ---------------- ② 使用 KD-Tree（实验三） ----------------
+            RayTracer kdTree{spScene, true, false};
+            auto kdResult = kdTree.render();
+            RGBA* kdPixels = get<0>(kdResult);
+            const RenderStats kdStats = kdTree.getStats();
+            const double kdSeconds = kdTree.getTraceTime() / 1000.0;
+            const double kdBuildMs = kdTree.getBuildTime();
 
-            // ---------------- 比较两张图像的差异 ----------------
-            double maxDiff = 0.0;
-            double sumDiff = 0.0;
-            const size_t totalPixels = (size_t)width * height;
-            for (size_t i = 0; i < totalPixels; i++) {
-                for (int c = 0; c < 3; c++) {
-                    const double d = fabs(double(brutePixels[i][c]) - double(accelPixels[i][c]));
-                    if (d > maxDiff) maxDiff = d;
-                    sumDiff += d;
-                }
-            }
-            const double meanDiff = totalPixels > 0 ? sumDiff / double(totalPixels * 3) : 0.0;
+            // ---------------- ②b 使用 KD-Tree（SAH 划分）（M5 新增对照） ----------------
+            RayTracer kdSah{spScene, true, false};
+            kdSah.setKdUseSah(true);
+            auto kdSahResult = kdSah.render();
+            RGBA* kdSahPixels = get<0>(kdSahResult);
+            const RenderStats kdSahStats = kdSah.getStats();
+            const double kdSahSeconds = kdSah.getTraceTime() / 1000.0;
+            const double kdSahBuildMs = kdSah.getBuildTime();
+
+            // ---------------- ③ 使用 BVH(SAH)（M5） ----------------
+            RayTracer bvh{spScene, true, true};
+            auto bvhResult = bvh.render();
+            RGBA* bvhPixels = get<0>(bvhResult);
+            const RenderStats bvhStats = bvh.getStats();
+            const double bvhSeconds = bvh.getTraceTime() / 1000.0;
+            const double bvhBuildMs = bvh.getBuildTime();
+
+            // ---------------- 比较图像的差异 ----------------
+            double maxDiffBK = 0.0, meanDiffBK = 0.0;
+            compareImages(brutePixels, kdPixels, totalPixels, maxDiffBK, meanDiffBK);
+            double maxDiffBB = 0.0, meanDiffBB = 0.0;
+            compareImages(brutePixels, bvhPixels, totalPixels, maxDiffBB, meanDiffBB);
+            double maxDiffKB = 0.0, meanDiffKB = 0.0;
+            compareImages(kdPixels, bvhPixels, totalPixels, maxDiffKB, meanDiffKB);
+            double maxDiffKS = 0.0, meanDiffKS = 0.0;
+            compareImages(kdPixels, kdSahPixels, totalPixels, maxDiffKS, meanDiffKS);
 
             // ---------------- 输出对比报告 ----------------
-            const double speedup = accelSeconds > 1e-9 ? bruteSeconds / accelSeconds : 0.0;
-            const double testReduce = accelStats.primTests > 0
-                ? double(bruteStats.primTests) / double(accelStats.primTests) : 0.0;
+            const double kdSpeedup  = kdSeconds  > 1e-9 ? bruteSeconds / kdSeconds  : 0.0;
+            const double bvhSpeedup = bvhSeconds > 1e-9 ? bruteSeconds / bvhSeconds : 0.0;
+            const double kdBvhSpeedup = bvhSeconds > 1e-9 ? kdSeconds / bvhSeconds : 0.0;
+
+            const double kdTestReduce = kdStats.primTests > 0
+                ? double(bruteStats.primTests) / double(kdStats.primTests) : 0.0;
+            const double bvhTestReduce = bvhStats.primTests > 0
+                ? double(bruteStats.primTests) / double(bvhStats.primTests) : 0.0;
+            const double kdBvhTestReduce = bvhStats.primTests > 0
+                ? double(kdStats.primTests) / double(bvhStats.primTests) : 0.0;
 
             logger.log("");
-            logger.success("========== KD-Tree 加速前后性能对比 ==========");
+            logger.success("========== 加速结构性能对比（实验三 KD-Tree  +  M5 BVH-SAH）==========");
             logger.log("场景: 三角形 " + formatCount(spScene->triangleBuffer.size())
                      + " 个, 球体 " + formatCount(spScene->sphereBuffer.size())
                      + " 个, 平面 " + formatCount(spScene->planeBuffer.size()) + " 个");
@@ -97,46 +134,70 @@ namespace RayTracing
             logger.log("[不使用加速结构] 用时 " + formatFloat(bruteSeconds, "%.3f") + " s"
                      + ", 求交测试 " + formatCount(bruteStats.primTests) + " 次"
                      + ", 光线 " + formatCount(bruteStats.rays) + " 条");
-            logger.log("[使用 KD-Tree ] 用时 " + formatFloat(accelSeconds, "%.3f") + " s"
-                     + ", 求交测试 " + formatCount(accelStats.primTests) + " 次"
-                     + ", 光线 " + formatCount(accelStats.rays) + " 条");
-            logger.log("KD-Tree: 节点 " + formatCount(accelStats.kdNodes)
-                     + " 个 (叶节点 " + formatCount(accelStats.kdLeaves)
-                     + " 个, 最大深度 " + to_string(accelStats.kdDepth) + ")"
-                     + ", 构建用时 " + formatFloat(buildMs, "%.2f") + " ms");
-            logger.success("渲染速度提升 " + formatFloat(speedup, "%.2f") + " 倍"
-                     + ", 求交测试次数减少 " + formatFloat(testReduce, "%.2f") + " 倍");
-            logger.log("两种方式结果一致性: 最大通道差 " + formatFloat(maxDiff, "%.4f")
-                     + ", 平均通道差 " + formatFloat(meanDiff, "%.6f"));
-            logger.success("=============================================");
+            logger.log("[使用 KD-Tree ] 用时 " + formatFloat(kdSeconds, "%.3f") + " s"
+                     + ", 求交测试 " + formatCount(kdStats.primTests) + " 次"
+                     + ", 光线 " + formatCount(kdStats.rays) + " 条");
+            logger.log("[使用 BVH-SAH ] 用时 " + formatFloat(bvhSeconds, "%.3f") + " s"
+                     + ", 求交测试 " + formatCount(bvhStats.primTests) + " 次"
+                     + ", 光线 " + formatCount(bvhStats.rays) + " 条");
+            logger.log("KD-Tree: 节点 " + formatCount(kdStats.kdNodes)
+                     + " 个 (叶节点 " + formatCount(kdStats.kdLeaves)
+                     + " 个, 最大深度 " + to_string(kdStats.kdDepth) + ")"
+                     + ", 构建用时 " + formatFloat(kdBuildMs, "%.2f") + " ms");
+            logger.log("[使用 KD-SAH  ] 用时 " + formatFloat(kdSahSeconds, "%.3f") + " s"
+                     + ", 求交测试 " + formatCount(kdSahStats.primTests) + " 次"
+                     + ", 光线 " + formatCount(kdSahStats.rays) + " 条");
+            logger.log("KD-SAH : 节点 " + formatCount(kdSahStats.kdNodes)
+                     + " 个 (叶节点 " + formatCount(kdSahStats.kdLeaves)
+                     + " 个, 最大深度 " + to_string(kdSahStats.kdDepth) + ")"
+                     + ", 构建用时 " + formatFloat(kdSahBuildMs, "%.2f") + " ms");
+            logger.log("BVH-SAH: 节点 " + formatCount(bvhStats.bvhNodes)
+                     + " 个 (叶节点 " + formatCount(bvhStats.bvhLeaves)
+                     + " 个, 最大深度 " + to_string(bvhStats.bvhDepth) + ")"
+                     + ", 构建用时 " + formatFloat(bvhBuildMs, "%.2f") + " ms");
+            const double kdSahSpeedup = kdSahSeconds > 1e-9 ? bruteSeconds / kdSahSeconds : 0.0;
+            const double kdSahTestReduce = kdSahStats.primTests > 0
+                ? double(bruteStats.primTests) / double(kdSahStats.primTests) : 0.0;
+            logger.success("KD-SAH   加速 " + formatFloat(kdSahSpeedup, "%.2f") + " 倍"
+                     + ", 求交测试减少 " + formatFloat(kdSahTestReduce, "%.2f") + " 倍");
+            logger.log("图像一致性 KD(中位) vs KD(SAH): 最大通道差 " + formatFloat(maxDiffKS, "%.4f")
+                     + ", 平均通道差 " + formatFloat(meanDiffKS, "%.6f"));
+            logger.success("KD-Tree 加速 " + formatFloat(kdSpeedup, "%.2f") + " 倍"
+                     + ", 求交测试减少 " + formatFloat(kdTestReduce, "%.2f") + " 倍");
+            logger.success("BVH-SAH 加速 " + formatFloat(bvhSpeedup, "%.2f") + " 倍"
+                     + ", 求交测试减少 " + formatFloat(bvhTestReduce, "%.2f") + " 倍");
+            logger.log("KD-Tree  vs BVH-SAH: 用时比(KD/BVH) " + formatFloat(kdBvhSpeedup, "%.3f")
+                     + ", 求交测试比(KD/BVH) " + formatFloat(kdBvhTestReduce, "%.3f"));
+            logger.log("图像一致性 暴力 vs KD : 最大通道差 " + formatFloat(maxDiffBK, "%.4f")
+                     + ", 平均通道差 " + formatFloat(meanDiffBK, "%.6f"));
+            logger.log("图像一致性 暴力 vs BVH: 最大通道差 " + formatFloat(maxDiffBB, "%.4f")
+                     + ", 平均通道差 " + formatFloat(meanDiffBB, "%.6f"));
+            logger.log("图像一致性 KD   vs BVH: 最大通道差 " + formatFloat(maxDiffKB, "%.4f")
+                     + ", 平均通道差 " + formatFloat(meanDiffKB, "%.6f"));
+            logger.success("====================================================================");
 
-            // 屏幕上显示 KD-Tree 版本的结果
-            getServer().screen.set(accelPixels, width, height);
+            // 屏幕上显示 KD-Tree 版本的结果（与实验三一致）
+            getServer().screen.set(kdPixels, width, height);
 
             bruteForce.release(bruteResult);
-            accelerated.release(acceleratedResult);
+            kdTree.release(kdResult);
+            kdSah.release(kdSahResult);
+            bvh.release(bvhResult);
         }
     };
 }
 
 const static string compareDescription =
-    "加速前后性能对比。\n"
-    "一次渲染中先用【直接遍历所有物体】渲染一遍，再用【KD-Tree】渲染一遍，"
-    "自动统计两次的渲染用时、求交测试次数、加速比，"
-    "并检查两种方式的图像是否一致。\n"
+    "加速结构性能对比（实验三 + 大作业 A1 · M5 扩展）。\n"
+    "一次渲染中用三种方式各渲一遍：\n"
+    "  ① 直接遍历所有物体\n"
+    "  ② KD-Tree（实验三，中位数划分）\n"
+    "  ③ BVH(SAH)（M5，分桶表面积启发式划分）\n"
+    "自动统计三者的渲染用时、求交测试次数、加速比、节点/叶节点/最大深度/构建用时，\n"
+    "并检查三张图两两之间的最大通道差与平均通道差。\n"
     "屏幕上显示的是 KD-Tree 版本的结果，日志面板中是完整的对比数据。\n\n"
-    "注意: 第一遍暴力求交可能很慢，建议把分辨率与采样数调小后再点击 Render";
+    "注意: 第一遍暴力求交在三角面多的场景里很慢，建议把分辨率与采样数调小后再点 Render";
 
-// ---------------------------------------------------------------------------
-// 注册渲染器 RayTracingCompare
-//
-// 这里没有用框架的 REGISTER_RENDERER 宏。该宏会在全局作用域定义结构体
-// ComponentRegister（外部链接、构造函数是内联函数），而一个组件 DLL 里有多个
-// .cpp 各自展开一次宏时，MSVC 链接器会把同名构造函数按 COMDAT 合并、只保留一份，
-// 于是所有注册对象都调用同一个构造函数，同一个名字被重复注册，
-// registerComponent 抛异常 -> 程序启动即崩溃。
-// 把注册器放进匿名命名空间后，每个 .cpp 的注册器都是内部链接的独立符号，互不影响。
-// ---------------------------------------------------------------------------
 namespace
 {
     struct RayTracingCompareRegistrar
@@ -149,7 +210,6 @@ namespace
                     []() -> NRenderer::SharedInstance { return std::make_shared<RayTracing::CompareAdapter>(); });
             }
             catch (const std::string& message) {
-                // 万一被重复注册（例如同一个 DLL 被加载了两次），只记日志，不崩溃
                 getServer().logger.warning(std::string("渲染器 RayTracingCompare 注册失败: ") + message);
             }
             catch (...) {

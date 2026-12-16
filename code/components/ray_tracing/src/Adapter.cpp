@@ -1,4 +1,4 @@
-﻿// 基础光线追踪渲染器（不使用加速结构）—— 适配器（实验三）
+// 基础光线追踪渲染器（不使用加速结构）—— 适配器（实验三）
 #include "server/Server.hpp"
 #include "component/RenderComponent.hpp"
 
@@ -40,8 +40,8 @@ const static string bruteForceDescription =
     "支持: Lambert 漫反射、Phong 高光、导体镜面反射、玻璃折射、"
     "点光源软/硬阴影、递归追踪、每像素多重采样抗锯齿。\n"
     "求交方式: 遍历场景中所有三角形、球体与平面（对照组）。\n\n"
-    "建议使用场景: resource/ray_tracing_cornell.scn（小场景）\n"
-    "性能对比场景: resource/ray_tracing_stress.scn（上千个三角面，比较慢）";
+    "建议使用场景: resource/ray_tracing_area.scn（小场景）\n"
+    "性能对比场景: resource/ray_tracing_mesh.scn（4000 个三角面，暴力求交很慢，用 RayTracingCompare 对齐 320x180/8spp）";
 
 // ---------------------------------------------------------------------------
 // 注册渲染器 RayTracing

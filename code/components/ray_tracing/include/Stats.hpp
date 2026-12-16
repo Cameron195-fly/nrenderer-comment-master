@@ -40,6 +40,11 @@ namespace RayTracing
         // 大作业 A1 · M3：GGX 蒙特卡洛估计器
         size_t ggxBsdfRays  = 0;   // GGX 表面按 BRDF 采样出的递归光线
 
+        // 大作业 A1 · M5：BVH(SAH) 加速结构
+        size_t bvhNodes     = 0;   // BVH 节点总数
+        size_t bvhLeaves    = 0;   // BVH 叶节点数
+        int    bvhDepth     = 0;   // BVH 最大深度
+
         // 大作业 A1 · M4：路径追踪（NEE + MIS + 俄罗斯轮盘）
         size_t neeSamples   = 0;   // NEE 采样的光源样本数（含被遮挡的）
         size_t lightHits    = 0;   // BSDF 采样的光线命中面积光的次数（MIS 的 BSDF 侧）
@@ -67,6 +72,9 @@ namespace RayTracing
             areaSamples     += o.areaSamples;
             envMissRays     += o.envMissRays;
             envDiffuse      += o.envDiffuse;
+            bvhNodes        += o.bvhNodes;
+            bvhLeaves       += o.bvhLeaves;
+            bvhDepth         = o.bvhDepth > bvhDepth ? o.bvhDepth : bvhDepth;
             ggxBsdfRays     += o.ggxBsdfRays;
             neeSamples      += o.neeSamples;
             lightHits       += o.lightHits;

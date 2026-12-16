@@ -1,4 +1,4 @@
-﻿// KD-Tree 加速结构的构建与遍历实现（实验三）
+// KD-Tree 加速结构的构建与遍历实现（实验三）
 #include "accel/KdTree.hpp"
 
 #include <algorithm>
@@ -9,16 +9,6 @@
 
 namespace RayTracing
 {
-    // 几何体求交的分发函数
-    static HitRecord intersectPrimitive(const Scene& scene, const Primitive& prim,
-                                        const Ray& ray, float tMin, float tMax) {
-        if (prim.type == PrimType::SPHERE) {
-            if (prim.index < 0 || (size_t)prim.index >= scene.sphereBuffer.size()) return getMissRecord();
-            return Intersection::xSphere(ray, scene.sphereBuffer[prim.index], tMin, tMax);
-        }
-        if (prim.index < 0 || (size_t)prim.index >= scene.triangleBuffer.size()) return getMissRecord();
-        return Intersection::xTriangle(ray, scene.triangleBuffer[prim.index], tMin, tMax);
-    }
 
     // ------------------------------- 构建阶段 -------------------------------
     void KdTree::build(const vector<Primitive>& primList, int leafSize_, int maxDepth_, bool useSAH_) {

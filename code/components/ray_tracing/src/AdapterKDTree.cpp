@@ -1,4 +1,4 @@
-﻿// 光线追踪 + KD-Tree 加速结构 —— 适配器（实验三）
+// 光线追踪 + KD-Tree 加速结构 —— 适配器（实验三）
 #include "server/Server.hpp"
 #include "component/RenderComponent.hpp"
 
@@ -41,7 +41,7 @@ const static string kdTreeDescription =
     "区别只在于求交时先与 KD-Tree 的节点包围盒求交，"
     "只对与光线相交的叶节点内的物体做求交测试。\n"
     "日志面板会输出节点数、最大深度、构建用时、求交次数与渲染用时。\n\n"
-    "建议使用场景: resource/ray_tracing_cornell.scn 或 ray_tracing_stress.scn";
+    "建议使用场景: resource/ray_tracing_area.scn（小场景）或 resource/ray_tracing_mesh.scn（4000 三角面，与 RayTracingBVH 对比）";
 
 // ---------------------------------------------------------------------------
 // 注册渲染器 RayTracingKDTree

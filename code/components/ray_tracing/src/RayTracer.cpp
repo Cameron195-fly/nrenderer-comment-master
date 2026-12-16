@@ -61,6 +61,16 @@ namespace RayTracing
         , scene                 (*spScene)
         , camera                (spScene->camera)
         , useAccel              (useAccel)
+        , useBvh                (false)
+    {}
+
+    // 大作业 A1 · M5：可选 BVH(SAH)
+    RayTracer::RayTracer(SharedScene spScene, bool useAccel, bool useBvh)
+        : spScene               (spScene)
+        , scene                 (*spScene)
+        , camera                (spScene->camera)
+        , useAccel              (useAccel)
+        , useBvh                (useBvh)
     {}
 
     // --------------------------------- 渲染 ---------------------------------
@@ -138,6 +148,7 @@ namespace RayTracing
         }
         else {
             kdTree.clear();
+            bvh.clear();
             buildTimeMs = 0.0;
         }
 
@@ -166,9 +177,13 @@ namespace RayTracing
         // 合并各线程的统计信息
         RenderStats merged;
         for (auto& s : threadStats) merged.add(s);
-        merged.kdNodes  = useAccel ? kdTree.getNodeNum()  : 0;
-        merged.kdLeaves = useAccel ? kdTree.getLeafNum()  : 0;
-        merged.kdDepth  = useAccel ? kdTree.getMaxDepth() : 0;
+        merged.kdNodes  = (useAccel && !useBvh) ? kdTree.getNodeNum()  : 0;
+        merged.kdLeaves = (useAccel && !useBvh) ? kdTree.getLeafNum()  : 0;
+        merged.kdDepth  = (useAccel && !useBvh) ? kdTree.getMaxDepth() : 0;
+        // 大作业 A1 · M5：BVH 的计数器（与 KD-Tree 分开存，日志才能分别正确显示）
+        merged.bvhNodes  = (useAccel && useBvh) ? bvh.getNodeNum()  : 0;
+        merged.bvhLeaves = (useAccel && useBvh) ? bvh.getLeafNum()  : 0;
+        merged.bvhDepth  = (useAccel && useBvh) ? bvh.getMaxDepth() : 0;
         stats = merged;
 
         // ---------------------------------------------------------------
@@ -528,8 +543,14 @@ namespace RayTracing
             }
         }
 
-        // 使用 KD-Tree 加速
-        if (useAccel && !kdTree.empty()) {
+        // 使用加速结构：M5 起可以是 KD-Tree（实验三）或 BVH(SAH)（由 useBvh 决定）
+        if (useAccel && useBvh && !bvh.empty()) {
+            float currentT = bestT;
+            bvh.intersect(ray, scene, tMin, bestT, best, currentT, threadStats);
+            bestT = currentT;
+            return best;
+        }
+        if (useAccel && !useBvh && !kdTree.empty()) {
             float currentT = bestT;
             kdTree.intersect(ray, scene, tMin, bestT, best, currentT, threadStats);
             bestT = currentT;
@@ -595,9 +616,18 @@ namespace RayTracing
     void RayTracer::buildAccelerationStructure() {
         vector<Primitive> primList;
         collectPrimitives(primList);
-        // 叶节点阈值 4，最大深度 32，使用中位数划分（想尝试 SAH 可把最后一个参数改成 true）
-        kdTree.build(primList, 4, 32, false);
-        buildTimeMs = kdTree.getBuildTime();
+        if (useBvh) {
+            // 大作业 A1 · M5：BVH + 分桶 SAH（叶节点阈值 4，最大深度 48）
+            bvh.build(primList, 4, 48);
+            buildTimeMs = bvh.getBuildTime();
+            kdTree.clear();
+        }
+        else {
+            // 叶节点阈值 4，最大深度 32，使用中位数划分（想尝试 SAH 可把最后一个参数改成 true）
+            kdTree.build(primList, 4, 32, kdUseSah);   // M5 可切换中位数(false) / SAH(true)
+            buildTimeMs = kdTree.getBuildTime();
+            bvh.clear();
+        }
     }
 
     // 输出统计信息到日志面板，便于比较加速前后的性能
@@ -627,8 +657,16 @@ namespace RayTracing
                  + ", 最大递归深度 " + to_string(maxDepth)
                  + ", 渲染线程 " + to_string(threadNum));
 
-        if (useAccel && !kdTree.empty()) {
-            logger.log("[RayTracing] 加速结构: KD-Tree, 节点 " + formatNumber(stats.kdNodes)
+        if (useAccel && useBvh && !bvh.empty()) {
+            logger.log("[RayTracing] 加速结构: BVH(SAH, 分桶 " + to_string(BVH_BINS) + "), 节点 "
+                     + formatNumber(stats.bvhNodes)
+                     + " 个 (叶节点 " + formatNumber(stats.bvhLeaves)
+                     + " 个, 最大深度 " + to_string(stats.bvhDepth) + ")"
+                     + ", 构建用时 " + formatMilliseconds(buildTimeMs) + " ms");
+        }
+        else if (useAccel && !kdTree.empty()) {
+            const string kdName = kdUseSah ? "KD-Tree(SAH)" : "KD-Tree(中位数)";
+            logger.log("[RayTracing] 加速结构: " + kdName + ", 节点 " + formatNumber(stats.kdNodes)
                      + " 个 (叶节点 " + formatNumber(stats.kdLeaves)
                      + " 个, 最大深度 " + to_string(stats.kdDepth) + ")"
                      + ", 构建用时 " + formatMilliseconds(buildTimeMs) + " ms");
@@ -659,7 +697,11 @@ namespace RayTracing
                      + " 条递归光线, 每像素采样 " + to_string(samples) + " 次");
         }
 
-        if (useAccel && !kdTree.empty()) {
+        if (useAccel && useBvh && !bvh.empty()) {
+            logger.log("[RayTracing] BVH 遍历: 节点访问 " + formatNumber(stats.nodeVisits)
+                     + " 次, 包围盒测试 " + formatNumber(stats.boxTests) + " 次");
+        }
+        else if (useAccel && !kdTree.empty()) {
             logger.log("[RayTracing] KD-Tree 遍历: 节点访问 " + formatNumber(stats.nodeVisits)
                      + " 次, 包围盒测试 " + formatNumber(stats.boxTests) + " 次");
         }

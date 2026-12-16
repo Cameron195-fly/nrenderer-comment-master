@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef __RT_KD_TREE_HPP__
 #define __RT_KD_TREE_HPP__
 
@@ -23,6 +23,7 @@
 #include "Ray.hpp"
 #include "Stats.hpp"
 #include "accel/Aabb.hpp"
+#include "accel/Primitive.hpp"       // PrimType / Primitive / intersectPrimitive（M5 抽出，与 BVH 共用）
 #include "intersections/HitRecord.hpp"
 #include "scene/Scene.hpp"
 
@@ -30,22 +31,6 @@ namespace RayTracing
 {
     using namespace NRenderer;
     using namespace std;
-
-    // 参与加速的几何体类型（平面是无限大的，无法放入 KD-Tree，单独遍历）
-    enum class PrimType
-    {
-        SPHERE = 0,
-        TRIANGLE = 1
-    };
-
-    // 几何体引用：类型 + 在场景缓冲区中的下标 + 包围盒 + 中心
-    struct Primitive
-    {
-        PrimType type = PrimType::TRIANGLE;
-        int index = 0;
-        Aabb box;
-        Vec3 centroid = {0.f, 0.f, 0.f};
-    };
 
     class KdTree
     {
