@@ -1,0 +1,10 @@
+file,scene,renderer,integrator,switches,width,height,spp,depth,aspect,tonemap,exposure,hdr,seconds,rays,prim_tests,prim_per_ray,nodes,leaves,node_depth,build_ms,noise_patch_std,noise_mse,notes
+M7_02_ladder_4spp.png,path_tracing_cornel.scn,RayTracingBVH,pathtrace,NEE+MIS+RR,1080,1080,4,8,1.000000,ACES,1.00,off,0.778,16978967,319049044,18.79,3,2,1,0.00,9.403,88.424,采样阶梯 1/5 均值 138.27 纯白 0.70% 之后墙平坦区残差 std 9.40
+M7_03_ladder_16spp.png,path_tracing_cornel.scn,RayTracingBVH,pathtrace,NEE+MIS+RR,1080,1080,16,8,1.000000,ACES,1.00,off,2.915,67898881,1275799440,18.79,3,2,1,0.00,4.714,22.223,采样阶梯 2/5 均值 140.95 纯白 0.70% 残差 std 4.71
+M7_04_ladder_64spp.png,path_tracing_cornel.scn,RayTracingBVH,pathtrace,NEE+MIS+RR,1080,1080,64,8,1.000000,ACES,1.00,off,11.173,271600437,5103501867,18.79,3,2,1,0.00,2.374,5.634,采样阶梯 3/5 均值 141.66 纯白 0.70% 残差 std 2.37
+M7_05_ladder_256spp.png,path_tracing_cornel.scn,RayTracingBVH,pathtrace,NEE+MIS+RR,1080,1080,256,8,1.000000,ACES,1.00,off,46.915,1086496516,20415499489,18.79,3,2,1,0.00,1.203,1.447,采样阶梯 4/5 均值 141.84 纯白 0.70% 残差 std 1.20
+M7_01_showcase_cornell_aces.png,path_tracing_cornel.scn,RayTracingBVH,pathtrace,NEE+MIS+RR,1080,1080,1024,8,1.000000,ACES,1.00,off,199.257,4346096567,81064835047,18.79,3,2,1,0.00,0.632,0.399,展示主图 阶梯 5/5 均值 141.88 纯白 0.70% 残差 std 0.63 参见框架示例场景
+M7_06_log_showcase_1.png,-,RayTracingBVH,pathtrace,NEE+MIS+RR,-,-,-,-,-,ACES,1.00,off,-,-,-,-,-,-,-,-,-,-,Log 面板 M7_01(1024 spp) 与 M7_02(4 spp) 与 M7_03(16 spp) 三段
+M7_06_log_showcase_2.png,-,RayTracingBVH,pathtrace,NEE+MIS+RR,-,-,-,-,-,ACES,1.00,off,-,-,-,-,-,-,-,-,-,-,Log 面板 M7_04(64 spp) 与 M7_05(256 spp) 两段
+M7_07_ladder_mosaic.png,-,-,-,-,1872,470,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,由 5 张渲染图同一区域 x470 y540 480x480 裁剪拼接（1x5）
+M7_08_mse_vs_spp.png,path_tracing_cornel.scn,RayTracingBVH,pathtrace,NEE+MIS+RR,-,-,-,-,-,ACES,1.00,off,-,-,-,-,-,-,-,-,-,-,噪声 MSE vs spp 双对数图 参考斜率 -1
